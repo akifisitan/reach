@@ -43,7 +43,7 @@ public static class PluginJsonExtensions
 
     public static void RegisterDerivedType<TBase, TDerived>(
         this JsonTypeInfo typeInfo,
-        string? typeDiscriminator = null
+        string typeDiscriminator
     )
         where TDerived : TBase
     {
@@ -62,7 +62,8 @@ public static class PluginJsonExtensions
         typeInfo.PolymorphismOptions.DerivedTypes.Add(
             new JsonDerivedType(
                 typeof(TDerived),
-                typeDiscriminator ?? typeof(TDerived).FullName ?? typeof(TDerived).Name
+                typeDiscriminator
+            //?? typeof(TDerived).FullName ?? typeof(TDerived).Name
             )
         );
     }
