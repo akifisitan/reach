@@ -53,25 +53,14 @@ internal sealed class SearchStartCliCommand
         searchStartCommand.Add(startTimeOption);
         searchStartCommand.Add(endTimeOption);
 
-        searchStartCommand.SetAction(
-            async (parseResult, cancellationToken) =>
-            {
-                var query = parseResult.GetRequiredValue(queryOption);
-                var serverName = parseResult.GetRequiredValue(serverNameOption);
-                var startTime = parseResult.GetRequiredValue(startTimeOption);
-                var endTime = parseResult.GetRequiredValue(endTimeOption);
-
-                var payload = new SearchStartCliCommandPayload(
-                    query,
-                    serverName,
-                    startTime,
-                    endTime
-                );
-
-                var result = await _handler.Handle(payload, cancellationToken);
-
-                return result.StatusCode;
-            }
+        searchStartCommand.SetPayloadAction(
+            parseResult => new SearchStartCliCommandPayload(
+                parseResult.GetRequiredValue(queryOption),
+                parseResult.GetRequiredValue(serverNameOption),
+                parseResult.GetRequiredValue(startTimeOption),
+                parseResult.GetRequiredValue(endTimeOption)
+            ),
+            _handler
         );
     }
 }
@@ -275,27 +264,12 @@ internal sealed partial class LogSearchStartJsonRegistration : IJsonTypeInfoRegi
 
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
-        jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStartPayload>(
-            "LogSearchStartPayload"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStartResult>("LogSearchStartResult");
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStartResult.Success>(
-            "LogSearchStartResult.Success"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStartResult.Error>(
-            "LogSearchStartResult.Error"
-        );
-
-        jsonTypeInfo.RegisterDerivedType<LogSearchStartResult, LogSearchStartResult.Success>(
-            "LogSearchStartResult.Success"
-        );
-        jsonTypeInfo.RegisterDerivedType<LogSearchStartResult, LogSearchStartResult.Error>(
-            "LogSearchStartResult.Error"
-        );
-
-        jsonTypeInfo.RegisterDerivedType<RelayCommand, SearchFileCommand>("SearchFileCommand");
-        jsonTypeInfo.RegisterDerivedType<RelayCommandResult, SearchFileCommandResult>(
-            "SearchFileCommandResult"
+        jsonTypeInfo.RegisterDerivedTypes<RpcPayload>(typeof(LogSearchStartPayload));
+        jsonTypeInfo.RegisterDerivedTypes<RelayCommand>(typeof(SearchFileCommand));
+        jsonTypeInfo.RegisterDerivedTypes<RelayCommandResult>(typeof(SearchFileCommandResult));
+        jsonTypeInfo.RegisterResultFamily<RpcResult, LogSearchStartResult>(
+            typeof(LogSearchStartResult.Success),
+            typeof(LogSearchStartResult.Error)
         );
     }
 

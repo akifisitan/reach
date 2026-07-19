@@ -29,17 +29,11 @@ internal sealed class SearchStatusCliCommand
 
         searchStatusCommand.Add(correlationIdOption);
 
-        searchStatusCommand.SetAction(
-            async (parseResult, cancellationToken) =>
-            {
-                var correlationId = parseResult.GetRequiredValue(correlationIdOption);
-
-                var payload = new SearchStatusCliCommandPayload(correlationId);
-
-                var result = await _handler.Handle(payload, cancellationToken);
-
-                return result.StatusCode;
-            }
+        searchStatusCommand.SetPayloadAction(
+            parseResult => new SearchStatusCliCommandPayload(
+                parseResult.GetRequiredValue(correlationIdOption)
+            ),
+            _handler
         );
     }
 }
@@ -137,41 +131,13 @@ internal sealed partial class LogSearchStatusJsonRegistration : IJsonTypeInfoReg
 
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
-        jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStatusPayload>(
-            "LogSearchStatusPayload"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult>("LogSearchStatusResult");
-
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult.NotFound>(
-            "LogSearchStatusResult.NotFound"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult.Ongoing>(
-            "LogSearchStatusResult.Ongoing"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult.Success>(
-            "LogSearchStatusResult.Success"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult.Expired>(
-            "LogSearchStatusResult.Expired"
-        );
-        jsonTypeInfo.RegisterDerivedType<RpcResult, LogSearchStatusResult.Error>(
-            "LogSearchStatusResult.Error"
-        );
-
-        jsonTypeInfo.RegisterDerivedType<LogSearchStatusResult, LogSearchStatusResult.NotFound>(
-            "LogSearchStatusResult.NotFound"
-        );
-        jsonTypeInfo.RegisterDerivedType<LogSearchStatusResult, LogSearchStatusResult.Ongoing>(
-            "LogSearchStatusResult.Ongoing"
-        );
-        jsonTypeInfo.RegisterDerivedType<LogSearchStatusResult, LogSearchStatusResult.Success>(
-            "LogSearchStatusResult.Success"
-        );
-        jsonTypeInfo.RegisterDerivedType<LogSearchStatusResult, LogSearchStatusResult.Expired>(
-            "LogSearchStatusResult.Expired"
-        );
-        jsonTypeInfo.RegisterDerivedType<LogSearchStatusResult, LogSearchStatusResult.Error>(
-            "LogSearchStatusResult.Error"
+        jsonTypeInfo.RegisterDerivedTypes<RpcPayload>(typeof(LogSearchStatusPayload));
+        jsonTypeInfo.RegisterResultFamily<RpcResult, LogSearchStatusResult>(
+            typeof(LogSearchStatusResult.NotFound),
+            typeof(LogSearchStatusResult.Ongoing),
+            typeof(LogSearchStatusResult.Success),
+            typeof(LogSearchStatusResult.Expired),
+            typeof(LogSearchStatusResult.Error)
         );
     }
 
