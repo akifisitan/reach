@@ -45,16 +45,11 @@ public static class PluginJsonExtensions
     /// <summary>
     /// Registers a relay wire record (<see cref="RelayCommand" />/<see cref="RelayCommandResult" />)
     /// under its base type. The wire tag is the record's own
-    /// <see cref="IWireRecord.Discriminator" />, carried in the "Kind" property on the wire.
+    /// <see cref="IWireRecord.Kind" />, carried in the "Kind" property on the wire.
     /// </summary>
     public static void RegisterWireRecord<TBase, TDerived>(this JsonTypeInfo typeInfo)
         where TDerived : TBase, IWireRecord =>
-        typeInfo.RegisterDerivedType(
-            typeof(TBase),
-            typeof(TDerived),
-            TDerived.Discriminator,
-            "Kind"
-        );
+        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TDerived), TDerived.Kind, "Kind");
 
     /// <summary>
     /// Registers a derived type under its base type with an explicit type discriminator,

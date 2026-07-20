@@ -1,8 +1,5 @@
 using System.CommandLine;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Reach.Plugin.Abstractions;
-using Reach.Plugin.LogSearch.LogSearchStart;
 
 namespace Reach.Plugin.LogSearch.LogSearchStatus;
 
@@ -113,7 +110,7 @@ internal sealed class LogSearchStatusHandler
 
         if (storedValue.Result is not null)
         {
-            return new LogSearchStatusResult.Success(storedValue.Result);
+            return new LogSearchStatusResult.Success(new(storedValue.Result.Content));
         }
 
         //if (storedValue.Result is SomeErrorType)
@@ -158,13 +155,15 @@ internal sealed record SearchStatusCliCommandResult(int StatusCode) : CliCommand
 
 internal sealed record LogSearchStatusPayload(string CorrelationId) : RpcPayload;
 
+internal sealed record LogSearchStatusSuccessResult(string Content);
+
 internal abstract record LogSearchStatusResult : RpcResult
 {
     public sealed record NotFound : LogSearchStatusResult;
 
     public sealed record Ongoing : LogSearchStatusResult;
 
-    public sealed record Success(SearchFileCommandResult Value) : LogSearchStatusResult;
+    public sealed record Success(LogSearchStatusSuccessResult Value) : LogSearchStatusResult;
 
     public sealed record Expired : LogSearchStatusResult;
 

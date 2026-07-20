@@ -1,12 +1,12 @@
 namespace Reach.Relay.Abstractions;
 
 /// <summary>
-/// A record that crosses a process boundary. <see cref="Discriminator" /> is the record's
+/// A record that crosses a process boundary. <see cref="Kind" /> is the record's
 /// stable, explicit wire name and is used as the type tag during (de)serialization.
 /// </summary>
 public interface IWireRecord
 {
-    static abstract string Discriminator { get; }
+    static abstract string Kind { get; }
 }
 
 public abstract record RelayCommand(string Id)

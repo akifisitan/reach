@@ -1,6 +1,4 @@
 using System.CommandLine;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Reach.Plugin.Abstractions;
 using Reach.Relay.Abstractions;
 
@@ -44,7 +42,6 @@ internal sealed class SearchStartCliCommand
         {
             Description = "End time",
             Required = false,
-
             DefaultValueFactory = x => DateTimeOffset.Now,
         };
 
@@ -315,12 +312,12 @@ internal sealed record SearchFileCommand(
     DateTimeOffset EndTime
 ) : RelayCommand(Id), IWireRecord
 {
-    public static string Discriminator => "searchFile";
+    public static string Kind => "searchFile";
 }
 
 internal sealed record SearchFileCommandResult(string Content, RelayCommand Command)
     : RelayCommandResult(Guid.NewGuid().ToString("N"), Command),
         IWireRecord
 {
-    public static string Discriminator => "searchFile.result";
+    public static string Kind => "searchFile.result";
 }
