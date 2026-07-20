@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Reach.Relay.Abstractions;
 
 namespace Reach.Plugin.Abstractions;
 
@@ -41,29 +42,30 @@ public static class PluginJsonExtensions
         return jsonSerializerOptions;
     }
 
+    /// <summary>
+    /// Registers a relay wire record (<see cref="RelayCommand" />/<see cref="RelayCommandResult" />)
+    /// under its base type. The wire tag is the record's own
+    /// <see cref="IWireRecord.Discriminator" />, carried in the "Kind" property on the wire.
+    /// </summary>
+    public static void RegisterWireRecord<TBase, TDerived>(this JsonTypeInfo typeInfo)
+        where TDerived : TBase, IWireRecord =>
+        typeInfo.RegisterDerivedType(
+            typeof(TBase),
+            typeof(TDerived),
+            TDerived.Discriminator,
+            "Kind"
+        );
+
+    /// <summary>
+    /// Registers a derived type under its base type with an explicit type discriminator,
+    /// carried in the "$type" property on the wire.
+    /// </summary>
     public static void RegisterDerivedType<TBase, TDerived>(
         this JsonTypeInfo typeInfo,
         string typeDiscriminator
     )
         where TDerived : TBase =>
-        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TDerived), typeDiscriminator);
-
-    // Registers all derived types under TBase, deriving the type discriminator from the type
-    // name (nested types use "DeclaringTypeName.TypeName", matching the explicit convention).
-    public static void RegisterDerivedTypes<TBase>(
-        this JsonTypeInfo typeInfo,
-        params Type[] derivedTypes
-    )
-    {
-        foreach (var derivedType in derivedTypes)
-        {
-            typeInfo.RegisterDerivedType(
-                typeof(TBase),
-                derivedType,
-                GetTypeDiscriminator(derivedType)
-            );
-        }
-    }
+        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TDerived), typeDiscriminator, "$type");
 
     // Registers an abstract result type and its implementations for polymorphic serialization:
     // the abstract type and the implementations are registered under TBase, and the
@@ -71,20 +73,26 @@ public static class PluginJsonExtensions
     // works regardless of which of the two is used as the declared type.
     public static void RegisterResultFamily<TBase, TResult>(
         this JsonTypeInfo typeInfo,
-        params Type[] resultTypes
+        string resultDiscriminator,
+        params (Type Type, string Discriminator)[] resultTypes
     )
         where TResult : TBase
     {
-        typeInfo.RegisterDerivedTypes<TBase>(typeof(TResult));
-        typeInfo.RegisterDerivedTypes<TBase>(resultTypes);
-        typeInfo.RegisterDerivedTypes<TResult>(resultTypes);
+        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TResult), resultDiscriminator, "$type");
+
+        foreach (var (resultType, discriminator) in resultTypes)
+        {
+            typeInfo.RegisterDerivedType(typeof(TBase), resultType, discriminator, "$type");
+            typeInfo.RegisterDerivedType(typeof(TResult), resultType, discriminator, "$type");
+        }
     }
 
     private static void RegisterDerivedType(
         this JsonTypeInfo typeInfo,
         Type baseType,
         Type derivedType,
-        string typeDiscriminator
+        string typeDiscriminator,
+        string discriminatorPropertyName
     )
     {
         if (typeInfo.Type != baseType)
@@ -94,7 +102,7 @@ public static class PluginJsonExtensions
 
         typeInfo.PolymorphismOptions ??= new JsonPolymorphismOptions
         {
-            TypeDiscriminatorPropertyName = "$type",
+            TypeDiscriminatorPropertyName = discriminatorPropertyName,
             IgnoreUnrecognizedTypeDiscriminators = false,
             UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FallBackToNearestAncestor,
         };
@@ -103,9 +111,4 @@ public static class PluginJsonExtensions
             new JsonDerivedType(derivedType, typeDiscriminator)
         );
     }
-
-    private static string GetTypeDiscriminator(Type type) =>
-        type is { IsNested: true, DeclaringType: not null }
-            ? $"{type.DeclaringType.Name}.{type.Name}"
-            : type.Name;
 }

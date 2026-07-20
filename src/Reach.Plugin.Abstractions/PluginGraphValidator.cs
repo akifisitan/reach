@@ -60,6 +60,13 @@ public static class PluginGraphValidator
             errors
         );
 
+        // Discriminators live in one global table per base type (shared across plugins), so
+        // duplicates across plugins are possible and only surface here.
+        ValidateUniqueDiscriminators(jsonSerializerOptions, typeof(RpcPayload), errors);
+        ValidateUniqueDiscriminators(jsonSerializerOptions, typeof(RpcResult), errors);
+        ValidateUniqueDiscriminators(jsonSerializerOptions, typeof(RelayCommand), errors);
+        ValidateUniqueDiscriminators(jsonSerializerOptions, typeof(RelayCommandResult), errors);
+
         if (errors.Count > 0)
         {
             throw new InvalidOperationException(
@@ -114,6 +121,48 @@ public static class PluginGraphValidator
                     errors
                 );
             }
+        }
+    }
+
+    private static void ValidateUniqueDiscriminators(
+        JsonSerializerOptions jsonSerializerOptions,
+        Type baseType,
+        List<string> errors
+    )
+    {
+        IList<JsonDerivedType>? derivedTypes;
+
+        try
+        {
+            derivedTypes = jsonSerializerOptions
+                .GetTypeInfo(baseType)
+                .PolymorphismOptions?.DerivedTypes;
+        }
+        catch (Exception ex)
+        {
+            errors.Add(
+                $"Could not resolve JSON metadata for base type '{baseType.FullName}': {ex.Message}"
+            );
+
+            return;
+        }
+
+        if (derivedTypes is null)
+        {
+            return;
+        }
+
+        foreach (
+            var duplicate in derivedTypes
+                .GroupBy(x => x.TypeDiscriminator)
+                .Where(x => x.Count() > 1)
+        )
+        {
+            errors.Add(
+                $"Multiple derived types of '{baseType.FullName}' registered with type "
+                    + $"discriminator '{duplicate.Key}': "
+                    + string.Join(", ", duplicate.Select(x => x.DerivedType.FullName))
+            );
         }
     }
 

@@ -264,12 +264,13 @@ internal sealed partial class LogSearchStartJsonRegistration : IJsonTypeInfoRegi
 
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
-        jsonTypeInfo.RegisterDerivedTypes<RpcPayload>(typeof(LogSearchStartPayload));
-        jsonTypeInfo.RegisterDerivedTypes<RelayCommand>(typeof(SearchFileCommand));
-        jsonTypeInfo.RegisterDerivedTypes<RelayCommandResult>(typeof(SearchFileCommandResult));
+        jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStartPayload>("logSearch.start");
+        jsonTypeInfo.RegisterWireRecord<RelayCommand, SearchFileCommand>();
+        jsonTypeInfo.RegisterWireRecord<RelayCommandResult, SearchFileCommandResult>();
         jsonTypeInfo.RegisterResultFamily<RpcResult, LogSearchStartResult>(
-            typeof(LogSearchStartResult.Success),
-            typeof(LogSearchStartResult.Error)
+            "logSearch.start.result",
+            (typeof(LogSearchStartResult.Success), "logSearch.start.result.success"),
+            (typeof(LogSearchStartResult.Error), "logSearch.start.result.error")
         );
     }
 
@@ -312,7 +313,14 @@ internal sealed record SearchFileCommand(
     string ServerName,
     DateTimeOffset StartTime,
     DateTimeOffset EndTime
-) : RelayCommand("SearchFileCommand", Id);
+) : RelayCommand(Id), IWireRecord
+{
+    public static string Discriminator => "searchFile";
+}
 
 internal sealed record SearchFileCommandResult(string Content, RelayCommand Command)
-    : RelayCommandResult(Guid.NewGuid().ToString("N"), Command);
+    : RelayCommandResult(Guid.NewGuid().ToString("N"), Command),
+        IWireRecord
+{
+    public static string Discriminator => "searchFile.result";
+}
