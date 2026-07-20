@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Reach.Plugin.Abstractions;
 using Reach.Plugin.LogSearch.LogSearchStart;
 using Reach.Plugin.LogSearch.LogSearchStatus;
-using Reach.Relay.Abstractions;
 
 namespace Reach.Plugin.LogSearch;
 
@@ -20,10 +19,10 @@ public static class ServiceCollectionExtensions
             feature
                 .WithCliCommand<SearchStartCliCommand>()
                 .WithJson<LogSearchStartJsonRegistration>()
-                .WithHandler<SearchStartCliCommandHandler, CliCommandPayload, CliCommandResult>()
-                .WithHandler<LogSearchStartHandler, RpcPayload, RpcResult>()
-                .WithHandler<SearchFileCommandHandler, RelayCommand, RelayCommandResult>()
-                .WithHandler<SearchFileCommandResultHandler, RelayCommandResult, Unit>()
+                .WithCliCommandHandler<SearchStartCliCommandHandler>()
+                .WithRpcHandler<LogSearchStartHandler>()
+                .WithRelayCommandHandler<SearchFileCommandHandler>()
+                .WithRelayCommandResultHandler<SearchFileCommandResultHandler>()
         );
 
         // LogSearchStatus
@@ -31,8 +30,8 @@ public static class ServiceCollectionExtensions
             feature
                 .WithCliCommand<SearchStatusCliCommand>()
                 .WithJson<LogSearchStatusJsonRegistration>()
-                .WithHandler<SearchStatusCliCommandHandler, CliCommandPayload, CliCommandResult>()
-                .WithHandler<LogSearchStatusHandler, RpcPayload, RpcResult>()
+                .WithCliCommandHandler<SearchStatusCliCommandHandler>()
+                .WithRpcHandler<LogSearchStatusHandler>()
         );
 
         return services;

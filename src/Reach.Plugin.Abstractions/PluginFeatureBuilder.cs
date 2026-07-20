@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
+using Reach.Relay.Abstractions;
 
 namespace Reach.Plugin.Abstractions;
 
@@ -51,6 +52,50 @@ public sealed class PluginFeatureBuilder
 
         return this;
     }
+
+    /// <summary>
+    /// Registers a <see cref="CliCommandHandler{TPayload, TResult}" /> (an
+    /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="CliCommandPayload" />/
+    /// <see cref="CliCommandResult" />).
+    /// </summary>
+    public PluginFeatureBuilder WithCliCommandHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >()
+        where THandler : class, IHandler<CliCommandPayload, CliCommandResult> =>
+        WithHandler<THandler, CliCommandPayload, CliCommandResult>();
+
+    /// <summary>
+    /// Registers an <see cref="RpcHandler{TPayload, TResult}" /> (an
+    /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RpcPayload" />/
+    /// <see cref="RpcResult" />).
+    /// </summary>
+    public PluginFeatureBuilder WithRpcHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >()
+        where THandler : class, IHandler<RpcPayload, RpcResult> =>
+        WithHandler<THandler, RpcPayload, RpcResult>();
+
+    /// <summary>
+    /// Registers a <see cref="RelayCommandHandler{TPayload, TResult}" /> (an
+    /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RelayCommand" />/
+    /// <see cref="RelayCommandResult" />).
+    /// </summary>
+    public PluginFeatureBuilder WithRelayCommandHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >()
+        where THandler : class, IHandler<RelayCommand, RelayCommandResult> =>
+        WithHandler<THandler, RelayCommand, RelayCommandResult>();
+
+    /// <summary>
+    /// Registers a <see cref="RelayCommandResultHandler{TPayload}" /> (an
+    /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RelayCommandResult" />/
+    /// <see cref="Unit" />).
+    /// </summary>
+    public PluginFeatureBuilder WithRelayCommandResultHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >()
+        where THandler : class, IHandler<RelayCommandResult, Unit> =>
+        WithHandler<THandler, RelayCommandResult, Unit>();
 
     /// <summary>
     /// Registers a handler for the given base payload/result pair
