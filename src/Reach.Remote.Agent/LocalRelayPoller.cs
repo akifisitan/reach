@@ -1,5 +1,6 @@
 using Polly;
 using Polly.Registry;
+using Reach.DurableQueue;
 using Reach.Relay.Abstractions;
 
 namespace Reach.Remote.Agent;
@@ -8,20 +9,22 @@ internal sealed class LocalRelayPoller
 {
     private readonly IRemoteRelay _relay;
     private readonly ILogger<LocalRelayPoller> _logger;
-    private readonly ICommandQueue _commandQueue;
+    private readonly IDurableQueue<RelayCommand> _commandQueue;
     private readonly ResiliencePipeline _defaultRetry;
 
     public LocalRelayPoller(
         IRemoteRelay relay,
         ILogger<LocalRelayPoller> logger,
-        ICommandQueue commandQueue,
+        IDurableQueue<RelayCommand> commandQueue,
         ResiliencePipelineProvider<string> resiliencePipelineProvider
     )
     {
         _relay = relay;
         _logger = logger;
         _commandQueue = commandQueue;
-        _defaultRetry = resiliencePipelineProvider.GetPipeline(AppConstants.DefaultRetryPolicy);
+        _defaultRetry = resiliencePipelineProvider.GetPipeline(
+            DurableQueueConstants.DefaultRetryPolicy
+        );
     }
 
     public async Task Start(CancellationToken cancellationToken)
@@ -43,12 +46,12 @@ internal sealed class LocalRelayPoller
                         await _defaultRetry.ExecuteAsync(
                             async ct =>
                             {
-                                await _commandQueue.QueueWork(command, ct);
+                                await _commandQueue.Enqueue(command, ct);
                             },
                             cancellationToken
                         );
                     }
-                    catch (AppErrors.AlreadyProcessed)
+                    catch (AlreadyQueuedException)
                     {
                         _logger.ZLogInformation($"Skipping already queued value");
                     }

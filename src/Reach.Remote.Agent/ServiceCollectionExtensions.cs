@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
-using Polly;
-using Polly.Retry;
-using Reach.Plugin.Abstractions;
+using Reach.DurableQueue;
+using Reach.Persistence;
+using Reach.Relay.Abstractions;
 using Reach.Shared;
 using ZLogger.Formatters;
 
@@ -22,15 +22,14 @@ internal static class ServiceCollectionExtensions
 
         services.AddAppOptions(configuration);
 
-        services.AddSingleton<IRepository>(sp => sp.GetRequiredService<ICommandQueueRepository>());
-        services.AddSingleton<ICommandQueueRepository, CommandQueueRepository>();
-        services
-            .AddOptions<CommandQueueRepositoryOptions>()
-            .Configure(x =>
+        services.AddDurableQueue<RelayCommand>(
+            x => x.Id,
+            x =>
             {
                 x.MaxTryCount = 4;
                 x.TableName = "relay_command_queue";
-            });
+            }
+        );
 
         services
             .AddOptions<DbConnectionFactoryOptions>()
@@ -41,22 +40,6 @@ internal static class ServiceCollectionExtensions
 
         services.AddSingleton<CommandQueueProcessor>();
         services.AddSingleton<LocalRelayPoller>();
-        services.AddSingleton<ICommandQueue, CommandQueue>();
-
-        services.AddResiliencePipeline(
-            AppConstants.DefaultRetryPolicy,
-            x =>
-            {
-                x.AddRetry(
-                    new RetryStrategyOptions
-                    {
-                        UseJitter = true,
-                        MaxRetryAttempts = 3,
-                        Delay = TimeSpan.FromMilliseconds(500),
-                    }
-                );
-            }
-        );
 
         services.AddHostedService<RemoteAgentHostedService>();
 

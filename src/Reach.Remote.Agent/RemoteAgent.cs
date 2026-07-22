@@ -1,4 +1,4 @@
-using Reach.Plugin.Abstractions;
+using Reach.Persistence;
 using Reach.Shared;
 
 namespace Reach.Remote.Agent;
@@ -9,7 +9,7 @@ internal sealed class RemoteAgent
     private readonly ISingleAppInstanceLock _singleAppInstanceLock;
     private readonly ExecutorOptions _options;
     private readonly DbConnectionFactory _dbConnectionFactory;
-    private readonly IReadOnlyList<IRepository> _repositories;
+    private readonly IReadOnlyList<IDbInitializable> _repositories;
     private readonly LocalRelayPoller _localRelayPoller;
     private readonly CommandQueueProcessor _commandQueueProcessor;
 
@@ -18,7 +18,7 @@ internal sealed class RemoteAgent
         ISingleAppInstanceLock singleAppInstanceLock,
         IOptions<ExecutorOptions> options,
         DbConnectionFactory dbConnectionFactory,
-        IEnumerable<IRepository> repositories,
+        IEnumerable<IDbInitializable> repositories,
         LocalRelayPoller localRelayPoller,
         CommandQueueProcessor commandQueueProcessor
     )

@@ -1,33 +1,32 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
-using Reach.Plugin.Abstractions;
-using Reach.Shared;
+using Reach.Persistence;
 
-namespace Reach.Remote.Agent;
+namespace Reach.DurableQueue;
 
-internal interface ICommandQueueRepository : IRepository
+internal interface IDurableQueueRepository : IDbInitializable
 {
-    Task QueueWork(QueueWorkItem item, CancellationToken cancellationToken);
-    Task<WorkItem?> PickWork(CancellationToken cancellationToken);
-    Task<WorkItem?> PickWorkForRetry(CancellationToken cancellationToken);
-    Task UpdateWorkSuccess(string id, CancellationToken cancellationToken);
-    Task UpdateWorkFailed(string id, CancellationToken cancellationToken);
+    Task Enqueue(QueueItem item, CancellationToken cancellationToken);
+    Task<WorkItem?> Pick(CancellationToken cancellationToken);
+    Task<WorkItem?> PickForRetry(CancellationToken cancellationToken);
+    Task Complete(string id, CancellationToken cancellationToken);
+    Task Fail(string id, CancellationToken cancellationToken);
 }
 
-internal sealed class CommandQueueRepository : ICommandQueueRepository
+internal sealed class DurableQueueRepository : IDurableQueueRepository
 {
     private readonly string _tableName;
     private readonly int _maxTryCount;
     private readonly DbConnectionFactory _dbConnectionFactory;
-    private readonly ILogger<CommandQueueRepository> _logger;
+    private readonly ILogger<DurableQueueRepository> _logger;
 
     private const string TableColumns =
         "id,status,event_data,creation_time,try_count,last_try_time,next_try_time,completion_time";
 
-    public CommandQueueRepository(
+    public DurableQueueRepository(
         DbConnectionFactory dbConnectionFactory,
-        ILogger<CommandQueueRepository> logger,
-        IOptions<CommandQueueRepositoryOptions> options
+        ILogger<DurableQueueRepository> logger,
+        IOptions<DurableQueueOptions> options
     )
     {
         _dbConnectionFactory = dbConnectionFactory;
@@ -61,7 +60,7 @@ internal sealed class CommandQueueRepository : ICommandQueueRepository
         );
     }
 
-    public async Task QueueWork(QueueWorkItem item, CancellationToken cancellationToken)
+    public async Task Enqueue(QueueItem item, CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -84,11 +83,11 @@ internal sealed class CommandQueueRepository : ICommandQueueRepository
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
-            throw new AppErrors.AlreadyProcessed();
+            throw new AlreadyQueuedException();
         }
     }
 
-    public async Task<WorkItem?> PickWork(CancellationToken cancellationToken)
+    public async Task<WorkItem?> Pick(CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -121,7 +120,7 @@ internal sealed class CommandQueueRepository : ICommandQueueRepository
         return result?.ToWorkItem();
     }
 
-    public async Task<WorkItem?> PickWorkForRetry(CancellationToken cancellationToken)
+    public async Task<WorkItem?> PickForRetry(CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -154,7 +153,7 @@ internal sealed class CommandQueueRepository : ICommandQueueRepository
         return result?.ToWorkItem();
     }
 
-    public async Task UpdateWorkSuccess(string id, CancellationToken cancellationToken)
+    public async Task Complete(string id, CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -173,7 +172,7 @@ internal sealed class CommandQueueRepository : ICommandQueueRepository
         );
     }
 
-    public async Task UpdateWorkFailed(string id, CancellationToken cancellationToken)
+    public async Task Fail(string id, CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -275,10 +274,4 @@ internal enum WorkItemStatus
     Expired = 4,
 }
 
-internal sealed record QueueWorkItem(string Id, string Data);
-
-internal sealed record CommandQueueRepositoryOptions
-{
-    public required int MaxTryCount { get; set; } = 4;
-    public required string TableName { get; set; }
-}
+internal sealed record QueueItem(string Id, string Data);

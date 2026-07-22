@@ -1,5 +1,6 @@
 using Polly;
 using Polly.Registry;
+using Reach.DurableQueue;
 using Reach.Plugin.Abstractions;
 using Reach.Relay.Abstractions;
 
@@ -8,14 +9,14 @@ namespace Reach.Remote.Agent;
 internal sealed class CommandQueueProcessor
 {
     private readonly ILogger<CommandQueueProcessor> _logger;
-    private readonly ICommandQueue _commandQueue;
+    private readonly IDurableQueue<RelayCommand> _commandQueue;
     private readonly IRemoteRelay _relay;
     private readonly IHandlerDispatcher<RelayCommand, RelayCommandResult> _handler;
     private readonly ResiliencePipeline _defaultRetry;
 
     public CommandQueueProcessor(
         ILogger<CommandQueueProcessor> logger,
-        ICommandQueue commandQueue,
+        IDurableQueue<RelayCommand> commandQueue,
         IRemoteRelay relay,
         IHandlerDispatcher<RelayCommand, RelayCommandResult> handler,
         ResiliencePipelineProvider<string> resiliencePipelineProvider
@@ -25,7 +26,9 @@ internal sealed class CommandQueueProcessor
         _commandQueue = commandQueue;
         _relay = relay;
         _handler = handler;
-        _defaultRetry = resiliencePipelineProvider.GetPipeline(AppConstants.DefaultRetryPolicy);
+        _defaultRetry = resiliencePipelineProvider.GetPipeline(
+            DurableQueueConstants.DefaultRetryPolicy
+        );
     }
 
     public async Task Start(bool isForRetry, CancellationToken cancellationToken)
@@ -80,11 +83,11 @@ internal sealed class CommandQueueProcessor
                     {
                         if (isSuccess)
                         {
-                            await _commandQueue.SetAsSuccess(value, ct);
+                            await _commandQueue.Complete(value, ct);
                         }
                         else
                         {
-                            await _commandQueue.SetAsFailed(value, ct);
+                            await _commandQueue.Fail(value, ct);
                         }
                     },
                     cancellationToken
