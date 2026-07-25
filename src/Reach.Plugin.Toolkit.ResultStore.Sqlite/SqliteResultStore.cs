@@ -1,15 +1,15 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Reach.Persistence;
-using Reach.Plugin.LogSearch.Features.LogSearchStart;
 using Reach.Relay.Abstractions;
 
-namespace Reach.Plugin.LogSearch;
+namespace Reach.Plugin.Toolkit.ResultStore.Sqlite;
 
-internal sealed class SearchResultStore : IDbInitializable
+public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbInitializable
+    where TResult : RelayCommandResult
 {
     private readonly DbConnectionFactory _dbConnectionFactory;
-    private readonly ILogger<SearchResultStore> _logger;
+    private readonly ILogger<SqliteResultStore<TResult>> _logger;
     private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly string _tableName;
 
@@ -18,17 +18,17 @@ internal sealed class SearchResultStore : IDbInitializable
 
     public TimeSpan StalenessThreshold { get; }
 
-    public SearchResultStore(
+    public SqliteResultStore(
         DbConnectionFactory dbConnectionFactory,
-        ILogger<SearchResultStore> logger,
-        IOptions<SearchResultStoreOptions> options,
+        ILogger<SqliteResultStore<TResult>> logger,
+        SqliteResultStoreOptions options,
         IRelayPayloadSerializer payloadSerializer
     )
     {
         _dbConnectionFactory = dbConnectionFactory;
         _logger = logger;
-        _tableName = options.Value.TableName;
-        StalenessThreshold = options.Value.StalenessThreshold;
+        _tableName = options.TableName;
+        StalenessThreshold = options.StalenessThreshold;
         _payloadSerializer = payloadSerializer;
     }
 
@@ -52,7 +52,7 @@ internal sealed class SearchResultStore : IDbInitializable
         );
     }
 
-    public async Task Insert(string key, CancellationToken cancellationToken)
+    public async Task Insert(string correlationId, CancellationToken cancellationToken)
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
@@ -65,44 +65,39 @@ internal sealed class SearchResultStore : IDbInitializable
                 """,
                 new
                 {
-                    CorrelationId = key,
-                    Status = SearchStatus.Ongoing,
+                    CorrelationId = correlationId,
+                    Status = ResultStoreStatus.Ongoing,
                     CreationTime = DateTimeOffset.Now.ToIsoString(),
                 }
             );
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
-            throw new SearchResultAlreadyExistsException(key);
+            throw new ResultAlreadyExistsException(correlationId);
         }
     }
 
-    public async Task<SearchResultStoreEntry?> GetValue(
-        string key,
+    public async Task<ResultStoreEntry<TResult>?> GetValue(
+        string correlationId,
         CancellationToken cancellationToken
     )
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
-        var result = await connection.QuerySingleOrDefaultAsync<DbSearchResult>(
+        var result = await connection.QuerySingleOrDefaultAsync<DbResultStoreEntry>(
             $"""
             SELECT {TableColumns}
             FROM {_tableName}
             WHERE correlation_id = $CorrelationId
             LIMIT 1
             """,
-            new { CorrelationId = key }
+            new { CorrelationId = correlationId }
         );
 
-        return result?.ToSearchResultStoreEntry(
-            _payloadSerializer.Deserialize<SearchFileCommandResult>
-        );
+        return result?.ToEntry(_payloadSerializer.Deserialize<TResult>);
     }
 
-    public async Task<bool> TrySetAsComplete(
-        SearchFileCommandResult result,
-        CancellationToken cancellationToken
-    )
+    public async Task<bool> TrySetAsComplete(TResult result, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -119,7 +114,7 @@ internal sealed class SearchResultStore : IDbInitializable
             new
             {
                 CorrelationId = result.CommandId,
-                Status = SearchStatus.Complete,
+                Status = ResultStoreStatus.Complete,
                 ResultJson = data,
                 CompletionTime = DateTimeOffset.Now.ToIsoString(),
             }
@@ -145,7 +140,7 @@ internal sealed class SearchResultStore : IDbInitializable
             new
             {
                 CorrelationId = correlationId,
-                Status = SearchStatus.Failed,
+                Status = ResultStoreStatus.Failed,
                 ErrorMessage = error,
                 CompletionTime = DateTimeOffset.Now.ToIsoString(),
             }
@@ -155,18 +150,17 @@ internal sealed class SearchResultStore : IDbInitializable
     }
 }
 
-internal sealed record DbSearchResult(
+internal sealed record DbResultStoreEntry(
     string CorrelationId,
-    SearchStatus Status,
+    ResultStoreStatus Status,
     string? ResultData,
     string? ErrorMessage,
     string CreationTime,
     string? CompletionTime
 )
 {
-    public SearchResultStoreEntry ToSearchResultStoreEntry(
-        Func<string, SearchFileCommandResult> deserializer
-    ) =>
+    public ResultStoreEntry<TResult> ToEntry<TResult>(Func<string, TResult> deserializer)
+        where TResult : RelayCommandResult =>
         new()
         {
             Status = Status,
@@ -176,26 +170,7 @@ internal sealed record DbSearchResult(
         };
 }
 
-internal sealed record SearchResultStoreEntry
-{
-    public required SearchStatus Status { get; set; }
-    public SearchFileCommandResult? Result { get; set; }
-    public string? ErrorMessage { get; set; }
-    public DateTimeOffset CreationTime { get; set; }
-}
-
-internal enum SearchStatus
-{
-    NotFound = 0,
-    Ongoing = 1,
-    Complete = 2,
-    Failed = 3,
-}
-
-internal sealed class SearchResultAlreadyExistsException(string correlationId)
-    : Exception($"A search result already exists for correlation id '{correlationId}'");
-
-internal sealed record SearchResultStoreOptions
+public sealed record SqliteResultStoreOptions
 {
     public required string TableName { get; set; }
     public required TimeSpan StalenessThreshold { get; set; }
