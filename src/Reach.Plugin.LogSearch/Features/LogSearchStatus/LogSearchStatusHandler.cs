@@ -1,7 +1,6 @@
 using Reach.Plugin.Abstractions;
 using Reach.Plugin.LogSearch.Features.LogSearchStart;
 using Reach.Plugin.Toolkit.ResultStore.Abstractions;
-using Reach.Plugin.Toolkit.ResultStore.Sqlite;
 
 namespace Reach.Plugin.LogSearch.Features.LogSearchStatus;
 
@@ -9,11 +8,11 @@ internal sealed class LogSearchStatusHandler
     : RpcHandler<LogSearchStatusPayload, LogSearchStatusResult>
 {
     private readonly ILogger<LogSearchStatusHandler> _logger;
-    private readonly SqliteResultStore<SearchFileCommandResult> _resultStore;
+    private readonly IResultStore<SearchFileCommandResult> _resultStore;
 
     public LogSearchStatusHandler(
         ILogger<LogSearchStatusHandler> logger,
-        SqliteResultStore<SearchFileCommandResult> resultStore
+        IResultStore<SearchFileCommandResult> resultStore
     )
     {
         _logger = logger;

@@ -5,6 +5,8 @@ namespace Reach.Plugin.Toolkit.ResultStore.Abstractions;
 public interface IResultStore<TResult>
     where TResult : RelayCommandResult
 {
+    TimeSpan StalenessThreshold { get; }
+
     Task Insert(string correlationId, CancellationToken cancellationToken);
     Task<ResultStoreEntry<TResult>?> GetValue(
         string correlationId,

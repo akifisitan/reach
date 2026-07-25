@@ -9,6 +9,13 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
 {
     private readonly ConcurrentDictionary<string, ResultStoreEntry<TResult>> _store = [];
 
+    public TimeSpan StalenessThreshold { get; }
+
+    public MemoryResultStore(TimeSpan stalenessThreshold)
+    {
+        StalenessThreshold = stalenessThreshold;
+    }
+
     public Task Insert(string correlationId, CancellationToken cancellationToken)
     {
         var added = _store.TryAdd(
