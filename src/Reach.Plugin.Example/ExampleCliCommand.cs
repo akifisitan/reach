@@ -10,7 +10,7 @@ internal sealed class ExampleCliCommand : ICliCommand
 
     public ExampleCliCommand(PingCliCommand pingCliCommand)
     {
-        Command = new Command("example", "Example plugin operations");
+        Command = new Command("example", "Example plugin");
 
         pingCliCommand.Register(Command);
     }

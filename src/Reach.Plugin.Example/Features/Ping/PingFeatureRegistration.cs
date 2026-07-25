@@ -10,8 +10,10 @@ internal static class PingFeatureRegistration
             feature
                 .WithCliCommand<PingCliCommand>()
                 .WithJson<PingJsonRegistration>()
+                .WithJson<PingPollJsonRegistration>()
                 .WithCliCommandHandler<PingCliCommandHandler>()
                 .WithRpcHandler<PingRpcHandler>()
+                .WithRpcHandler<PingPollHandler>()
                 .WithRelayCommandHandler<PingCommandHandler>()
                 .WithRelayCommandResultHandler<PingCommandResultHandler>()
         );

@@ -32,9 +32,41 @@ internal sealed class PingCliCommandHandler
             {
                 case PingResult.Success success:
                 {
-                    Console.WriteLine($"Ping sent. Can poll with {success.CorrelationId}");
+                    Console.WriteLine("Ping sent, waiting for pong...");
 
-                    return new(0);
+                    while (true)
+                    {
+                        var pollResult = await _rpcClient.Invoke<PingPollPayload, PingPollResult>(
+                            new PingPollPayload(success.CorrelationId),
+                            cancellationToken
+                        );
+
+                        switch (pollResult)
+                        {
+                            case PingPollResult.Success pollSuccess:
+                            {
+                                Console.WriteLine($"Received from remote: {pollSuccess.Reply}");
+
+                                return new(0);
+                            }
+                            case PingPollResult.Ongoing:
+                            {
+                                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+
+                                break;
+                            }
+                            case PingPollResult.NotFound:
+                            {
+                                Console.WriteLine(
+                                    $"No ping found for correlation id {success.CorrelationId}"
+                                );
+
+                                return new(1);
+                            }
+                            default:
+                                throw new NotSupportedException();
+                        }
+                    }
                 }
                 case PingResult.Error err:
                 {

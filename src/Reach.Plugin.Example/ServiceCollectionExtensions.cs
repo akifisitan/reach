@@ -7,6 +7,8 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddExamplePlugin(this IServiceCollection services)
     {
+        services.AddSingleton<PingResultStore>();
+
         services.AddSingleton<ICliCommand, ExampleCliCommand>();
 
         services.AddPingFeature();

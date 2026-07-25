@@ -7,11 +7,17 @@ internal sealed class PingRpcHandler : RpcHandler<PingPayload, PingResult>
 {
     private readonly ILogger<PingRpcHandler> _logger;
     private readonly ILocalRelay _relay;
+    private readonly PingResultStore _pingResultStore;
 
-    public PingRpcHandler(ILogger<PingRpcHandler> logger, ILocalRelay relay)
+    public PingRpcHandler(
+        ILogger<PingRpcHandler> logger,
+        ILocalRelay relay,
+        PingResultStore pingResultStore
+    )
     {
         _logger = logger;
         _relay = relay;
+        _pingResultStore = pingResultStore;
     }
 
     protected override async Task<PingResult> Handle(
@@ -24,6 +30,8 @@ internal sealed class PingRpcHandler : RpcHandler<PingPayload, PingResult>
             var command = new PingCommand(payload.CorrelationId, payload.Message);
 
             _logger.ZLogInformation($"[{command.Id}] Posting {command} to remote");
+
+            _pingResultStore.Insert(payload.CorrelationId);
 
             var result = await _relay.PostToRemote(command, cancellationToken);
 
