@@ -8,7 +8,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsNotAsErrors>IL2104;</WarningsNotAsErrors>
     <NoWarn>NU1507;CS1591;</NoWarn>
-    <LibVersion>0.0.1</LibVersion>
+    <LibVersion>0.0.2</LibVersion>
+    <Version>0.0.3</Version>
+    <IsAotCompatible>true</IsAotCompatible>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);Dapper.AOT</InterceptorsNamespaces>
   </PropertyGroup>
 </Project>
