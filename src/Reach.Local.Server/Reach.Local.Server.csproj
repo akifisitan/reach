@@ -4,7 +4,6 @@
     <OutputType Condition="'$(Configuration)' == 'Debug' or !$([MSBuild]::IsOSPlatform('Windows'))"
       >Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>$(LibVersion)</Version>
     <AssemblyName>reachd</AssemblyName>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
