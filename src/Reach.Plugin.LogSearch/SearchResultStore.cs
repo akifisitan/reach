@@ -1,8 +1,8 @@
-using System.Text.Json;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Reach.Persistence;
 using Reach.Plugin.LogSearch.Features.LogSearchStart;
+using Reach.Relay.Abstractions;
 
 namespace Reach.Plugin.LogSearch;
 
@@ -10,23 +10,26 @@ internal sealed class SearchResultStore : IDbInitializable
 {
     private readonly DbConnectionFactory _dbConnectionFactory;
     private readonly ILogger<SearchResultStore> _logger;
+    private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly string _tableName;
 
     private const string TableColumns =
-        "correlation_id,status,result_json,error_message,creation_time,completion_time";
+        "correlation_id,status,result_data,error_message,creation_time,completion_time";
 
     public TimeSpan StalenessThreshold { get; }
 
     public SearchResultStore(
         DbConnectionFactory dbConnectionFactory,
         ILogger<SearchResultStore> logger,
-        IOptions<SearchResultStoreOptions> options
+        IOptions<SearchResultStoreOptions> options,
+        IRelayPayloadSerializer payloadSerializer
     )
     {
         _dbConnectionFactory = dbConnectionFactory;
         _logger = logger;
         _tableName = options.Value.TableName;
         StalenessThreshold = options.Value.StalenessThreshold;
+        _payloadSerializer = payloadSerializer;
     }
 
     public void EnsureCreated()
@@ -40,7 +43,7 @@ internal sealed class SearchResultStore : IDbInitializable
             CREATE TABLE IF NOT EXISTS {_tableName}(
                 correlation_id TEXT PRIMARY KEY,
                 status INTEGER NOT NULL,
-                result_json TEXT,
+                result_data TEXT,
                 error_message TEXT,
                 creation_time TEXT NOT NULL,
                 completion_time TEXT
@@ -57,7 +60,7 @@ internal sealed class SearchResultStore : IDbInitializable
         {
             await connection.ExecuteAsync(
                 $"""
-                INSERT INTO {_tableName}(correlation_id, status, result_json, error_message, creation_time, completion_time)
+                INSERT INTO {_tableName}(correlation_id, status, result_data, error_message, creation_time, completion_time)
                 VALUES ($CorrelationId, $Status, NULL, NULL, $CreationTime, NULL)
                 """,
                 new
@@ -91,7 +94,9 @@ internal sealed class SearchResultStore : IDbInitializable
             new { CorrelationId = key }
         );
 
-        return result?.ToSearchResultStoreEntry();
+        return result?.ToSearchResultStoreEntry(
+            _payloadSerializer.Deserialize<SearchFileCommandResult>
+        );
     }
 
     public async Task<bool> TrySetAsComplete(
@@ -101,24 +106,21 @@ internal sealed class SearchResultStore : IDbInitializable
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        string resultJson = JsonSerializer.Serialize(
-            result,
-            SearchResultStoreJsonSerializerContext.Default.SearchFileCommandResult
-        );
+        var data = _payloadSerializer.Serialize(result);
 
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
         var rows = await connection.ExecuteAsync(
             $"""
             UPDATE {_tableName}
-            SET status = $Status, result_json = $ResultJson, error_message = NULL, completion_time = $CompletionTime
+            SET status = $Status, result_data = $ResultJson, error_message = NULL, completion_time = $CompletionTime
             WHERE correlation_id = $CorrelationId
             """,
             new
             {
                 CorrelationId = result.CommandId,
                 Status = SearchStatus.Complete,
-                ResultJson = resultJson,
+                ResultJson = data,
                 CompletionTime = DateTimeOffset.Now.ToIsoString(),
             }
         );
@@ -156,22 +158,19 @@ internal sealed class SearchResultStore : IDbInitializable
 internal sealed record DbSearchResult(
     string CorrelationId,
     SearchStatus Status,
-    string? ResultJson,
+    string? ResultData,
     string? ErrorMessage,
     string CreationTime,
     string? CompletionTime
 )
 {
-    public SearchResultStoreEntry ToSearchResultStoreEntry() =>
+    public SearchResultStoreEntry ToSearchResultStoreEntry(
+        Func<string, SearchFileCommandResult> deserializer
+    ) =>
         new()
         {
             Status = Status,
-            Result = ResultJson is { } resultJson
-                ? JsonSerializer.Deserialize(
-                    resultJson,
-                    SearchResultStoreJsonSerializerContext.Default.SearchFileCommandResult
-                )
-                : null,
+            Result = ResultData is { } resultData ? deserializer(resultData) : null,
             ErrorMessage = ErrorMessage,
             CreationTime = DateTimeOffset.FromIsoString(CreationTime),
         };
@@ -201,6 +200,3 @@ internal sealed record SearchResultStoreOptions
     public required string TableName { get; set; }
     public required TimeSpan StalenessThreshold { get; set; }
 }
-
-[JsonSerializable(typeof(SearchFileCommandResult))]
-internal sealed partial class SearchResultStoreJsonSerializerContext : JsonSerializerContext;

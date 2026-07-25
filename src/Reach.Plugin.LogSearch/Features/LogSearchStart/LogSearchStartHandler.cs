@@ -44,6 +44,7 @@ internal sealed class LogSearchStartHandler
 
             _logger.ZLogInformation($"[{command.Id}] Posting successful {result.PollId.Value}");
 
+            // TODO: inject random errors with Polly
             if (Random.Shared.Next(0, 2) == 1)
             {
                 throw new Exception("Threw an error just for testing");
