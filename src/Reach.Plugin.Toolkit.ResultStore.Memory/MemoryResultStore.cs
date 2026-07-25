@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
+using Reach.Plugin.Toolkit.ResultStore.Abstractions;
 using Reach.Relay.Abstractions;
 
-namespace Reach.Plugin.Toolkit.ResultStore;
+namespace Reach.Plugin.Toolkit.ResultStore.Memory;
 
-public sealed class InMemoryResultStore<TResult> : IResultStore<TResult>
+public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
     where TResult : RelayCommandResult
 {
     private readonly ConcurrentDictionary<string, ResultStoreEntry<TResult>> _store = [];

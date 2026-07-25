@@ -1,6 +1,6 @@
 using Reach.Relay.Abstractions;
 
-namespace Reach.Plugin.Toolkit.ResultStore;
+namespace Reach.Plugin.Toolkit.ResultStore.Abstractions;
 
 public interface IResultStore<TResult>
     where TResult : RelayCommandResult

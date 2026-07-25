@@ -1,5 +1,5 @@
 using Reach.Plugin.Abstractions;
-using Reach.Plugin.Toolkit.ResultStore;
+using Reach.Plugin.Toolkit.ResultStore.Abstractions;
 
 namespace Reach.Plugin.Example.Features.Echo;
 

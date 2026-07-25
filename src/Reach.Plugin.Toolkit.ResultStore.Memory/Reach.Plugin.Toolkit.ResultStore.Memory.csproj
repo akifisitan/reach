@@ -7,6 +7,6 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Reach.Relay.Abstractions\Reach.Relay.Abstractions.csproj" />
+    <ProjectReference Include="..\Reach.Plugin.Toolkit.ResultStore.Abstractions\Reach.Plugin.Toolkit.ResultStore.Abstractions.csproj" />
   </ItemGroup>
 </Project>
