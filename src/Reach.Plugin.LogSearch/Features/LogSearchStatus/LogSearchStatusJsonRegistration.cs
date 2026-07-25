@@ -9,7 +9,7 @@ internal sealed partial class LogSearchStatusJsonRegistration : IJsonTypeInfoReg
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
         jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStatusPayload>("logSearch.status");
-        jsonTypeInfo.RegisterResultFamily<RpcResult, LogSearchStatusResult>(
+        jsonTypeInfo.RegisterResultTypes<RpcResult, LogSearchStatusResult>(
             "logSearch.status.result",
             (typeof(LogSearchStatusResult.NotFound), "logSearch.status.result.notFound"),
             (typeof(LogSearchStatusResult.Ongoing), "logSearch.status.result.ongoing"),

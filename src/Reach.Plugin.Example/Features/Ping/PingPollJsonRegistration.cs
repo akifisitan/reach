@@ -9,7 +9,7 @@ internal sealed partial class PingPollJsonRegistration : IJsonTypeInfoRegistrati
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
         jsonTypeInfo.RegisterDerivedType<RpcPayload, PingPollPayload>("example.pingPoll");
-        jsonTypeInfo.RegisterResultFamily<RpcResult, PingPollResult>(
+        jsonTypeInfo.RegisterResultTypes<RpcResult, PingPollResult>(
             "example.pingPoll.result",
             (typeof(PingPollResult.NotFound), "example.pingPoll.result.notFound"),
             (typeof(PingPollResult.Ongoing), "example.pingPoll.result.ongoing"),

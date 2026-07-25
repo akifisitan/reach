@@ -12,7 +12,7 @@ internal sealed partial class PingJsonRegistration : IJsonTypeInfoRegistration
         jsonTypeInfo.RegisterDerivedType<RpcPayload, PingPayload>("example.ping");
         jsonTypeInfo.RegisterWireRecord<RelayCommand, PingCommand>();
         jsonTypeInfo.RegisterWireRecord<RelayCommandResult, PingCommandResult>();
-        jsonTypeInfo.RegisterResultFamily<RpcResult, PingResult>(
+        jsonTypeInfo.RegisterResultTypes<RpcResult, PingResult>(
             "example.ping.result",
             (typeof(PingResult.Success), "example.ping.result.success"),
             (typeof(PingResult.Error), "example.ping.result.error")

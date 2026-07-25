@@ -12,7 +12,7 @@ internal sealed partial class LogSearchStartJsonRegistration : IJsonTypeInfoRegi
         jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStartPayload>("logSearch.start");
         jsonTypeInfo.RegisterWireRecord<RelayCommand, SearchFileCommand>();
         jsonTypeInfo.RegisterWireRecord<RelayCommandResult, SearchFileCommandResult>();
-        jsonTypeInfo.RegisterResultFamily<RpcResult, LogSearchStartResult>(
+        jsonTypeInfo.RegisterResultTypes<RpcResult, LogSearchStartResult>(
             "logSearch.start.result",
             (typeof(LogSearchStartResult.Success), "logSearch.start.result.success"),
             (typeof(LogSearchStartResult.Error), "logSearch.start.result.error")
