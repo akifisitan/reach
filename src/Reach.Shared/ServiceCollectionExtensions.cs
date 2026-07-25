@@ -15,7 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddPluginAbstractions();
 
         services.AddSingleton(CreateJsonSerializerOptions);
-        services.AddSingleton<RelayJsonPayloadSerializer>(sp => new RelayJsonPayloadSerializer(
+        services.AddSingleton(sp => new RelayJsonPayloadSerializer(
             sp.GetRequiredService<JsonSerializerOptions>()
         ));
         services.AddSingleton<IRelayPayloadSerializer>(sp =>
