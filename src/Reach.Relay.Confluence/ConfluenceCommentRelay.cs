@@ -45,11 +45,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
 
         var base64Text = payload.EncodeBase64();
 
-        var response = await CreateComment(
-                base64Text,
-                _options.LocalToRemotePageId,
-                cancellationToken
-            )
+        await CreateComment(base64Text, _options.LocalToRemotePageId, cancellationToken)
             .ConfigureAwait(false);
 
         return new(new(value.Id));

@@ -7,10 +7,10 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddLocalShared(
         this IServiceCollection services,
         IConfiguration configuration,
-        string appDataBasePath
+        string basePath
     )
     {
-        services.AddComposition(configuration, appDataBasePath);
+        services.AddComposition(configuration, basePath);
 
         return services;
     }

@@ -5,7 +5,6 @@ namespace Reach.Infra.ConsolePrompt;
 public interface IConsolePrompter
 {
     string PromptText(string label);
-
     string PromptSecret(string label);
 }
 

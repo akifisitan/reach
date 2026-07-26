@@ -5,6 +5,9 @@ namespace Reach.Relay.LocalFile;
 
 public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
 {
+    private const string LocalToRemoteCursorName = "localfile.local_to_remote";
+    private const string RemoteToLocalCursorName = "localfile.remote_to_local";
+
     private readonly LocalFileRelayOptions _options;
     private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly ILogger<LocalFileRelay> _logger;
@@ -30,7 +33,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     {
         return InnerPoll<RelayCommand>(
             _options.LocalToRemoteFilePath,
-            "localfile.local_to_remote",
+            LocalToRemoteCursorName,
             options,
             cancellationToken
         );
@@ -43,7 +46,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     {
         return InnerPoll<RelayCommandResult>(
             _options.RemoteToLocalFilePath,
-            "localfile.remote_to_local",
+            RemoteToLocalCursorName,
             options,
             cancellationToken
         );
@@ -159,7 +162,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
         }
     }
 
-    private async Task<List<Storage>> ReadCommentsFromPage(
+    private static async Task<List<Storage>> ReadCommentsFromPage(
         string filePath,
         RelayCursor cursor,
         CancellationToken cancellationToken
@@ -223,7 +226,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
         return new();
     }
 
-    private async Task CreateComment(
+    private static async Task CreateComment(
         string base64Text,
         string filePath,
         CancellationToken cancellationToken

@@ -1,7 +1,5 @@
-using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Reach.Infra.ConsolePrompt;
@@ -16,8 +14,6 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
     internal const string CredentialFileName = "confluence.credential";
     internal const string CredentialEntropy = "Reach.ConfluenceCredential.v1";
 
-    private const string BlobPrefix = "reach-relay:v1:";
-
     public string Name => "confluence";
 
     public bool IsComplete(string appDataBasePath)
@@ -29,9 +25,7 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
                 return false;
             }
 
-            IJsonConfigFile configFile = new JsonConfigFile(
-                Path.Combine(appDataBasePath, ConfigFileName)
-            );
+            var configFile = new JsonConfigFile(Path.Combine(appDataBasePath, ConfigFileName));
 
             if (configFile.Read()[ConfluenceOptions.SectionName] is not JsonObject section)
             {
@@ -49,34 +43,19 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
         }
     }
 
-    public async Task<int> RunAsync(
-        string appDataBasePath,
-        CancellationToken cancellationToken = default
-    )
+    public async Task<int> RunAsync(string basePath, CancellationToken cancellationToken)
     {
         var prompter = new ConsolePrompter();
 
         Console.WriteLine($"Confluence URL (set at build time): {BuildConfig.BaseUrl}");
         Console.WriteLine();
 
-        long localToRemotePageId;
-        long remoteToLocalPageId;
+        Console.WriteLine(
+            "Create two Confluence pages first: one for commands (local -> remote), one for results (remote -> local)."
+        );
 
-        var side = true;
-
-        if (side)
-        {
-            Console.WriteLine(
-                "Create two Confluence pages first: one for commands (local -> remote), one for results (remote -> local)."
-            );
-
-            localToRemotePageId = PromptPageId(prompter, "Commands (local -> remote) page ID");
-            remoteToLocalPageId = PromptPageId(prompter, "Results (remote -> local) page ID");
-        }
-        else
-        {
-            (localToRemotePageId, remoteToLocalPageId) = PromptBlob(prompter);
-        }
+        var localToRemotePageId = PromptPageId(prompter, "Commands (local -> remote) page ID");
+        var remoteToLocalPageId = PromptPageId(prompter, "Results (remote -> local) page ID");
 
         var personalAccessToken = prompter.PromptSecret("Confluence personal access token");
 
@@ -98,46 +77,31 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
             return 1;
         }
 
-        Directory.CreateDirectory(appDataBasePath);
+        Directory.CreateDirectory(basePath);
 
-        var credentialFilePath = Path.Combine(appDataBasePath, CredentialFileName);
+        var credentialFilePath = Path.Combine(basePath, CredentialFileName);
 
-        ICredentialFileStore credentialStore = new DpapiCredentialFileStore(
-            credentialFilePath,
-            CredentialEntropy
-        );
+        var credentialStore = new DpapiCredentialFileStore(credentialFilePath, CredentialEntropy);
 
         credentialStore.Save(personalAccessToken);
 
-        var configFilePath = Path.Combine(appDataBasePath, ConfigFileName);
+        var configFilePath = Path.Combine(basePath, ConfigFileName);
 
         var configFile = new JsonConfigFile(configFilePath);
 
-        await configFile
-            .SetSectionAsync(
-                ConfluenceOptions.SectionName,
-                new JsonObject
-                {
-                    [nameof(ConfluenceOptions.LocalToRemotePageId)] = localToRemotePageId,
-                    [nameof(ConfluenceOptions.RemoteToLocalPageId)] = remoteToLocalPageId,
-                    [nameof(ConfluenceOptions.PollDelayMs)] = 5000,
-                    [nameof(ConfluenceOptions.Count)] = 100,
-                },
-                cancellationToken
-            )
-            .ConfigureAwait(false);
+        configFile.SetSection(
+            ConfluenceOptions.SectionName,
+            new JsonObject
+            {
+                [nameof(ConfluenceOptions.LocalToRemotePageId)] = localToRemotePageId,
+                [nameof(ConfluenceOptions.RemoteToLocalPageId)] = remoteToLocalPageId,
+                [nameof(ConfluenceOptions.PollDelayMs)] = 5000,
+                [nameof(ConfluenceOptions.Count)] = 100,
+            }
+        );
 
         Console.WriteLine($"Credential saved to {credentialFilePath} (protected for current user)");
         Console.WriteLine($"Configuration saved to {configFilePath}");
-
-        if (side)
-        {
-            Console.WriteLine();
-            Console.WriteLine(
-                "Relay connection string (paste it when setting up the remote side):"
-            );
-            Console.WriteLine(CreateBlob(localToRemotePageId, remoteToLocalPageId));
-        }
 
         Console.WriteLine("Setup complete.");
 
@@ -154,7 +118,7 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
         using var httpClient = new HttpClient
         {
             BaseAddress = new Uri(BuildConfig.BaseUrl.TrimEnd('/') + "/"),
-            Timeout = TimeSpan.FromSeconds(15),
+            Timeout = TimeSpan.FromSeconds(5),
         };
 
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
@@ -203,70 +167,6 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
         {
             return "request timed out. Check the Confluence URL and network connectivity.";
         }
-    }
-
-    private static string CreateBlob(long localToRemotePageId, long remoteToLocalPageId)
-    {
-        var node = new JsonObject
-        {
-            ["localToRemotePageId"] = localToRemotePageId,
-            ["remoteToLocalPageId"] = remoteToLocalPageId,
-        };
-
-        return BlobPrefix + Base64Url.EncodeToString(Encoding.UTF8.GetBytes(node.ToJsonString()));
-    }
-
-    private static (long LocalToRemotePageId, long RemoteToLocalPageId) PromptBlob(
-        IConsolePrompter prompter
-    )
-    {
-        while (true)
-        {
-            var input = prompter.PromptText("Paste the relay connection string");
-
-            if (TryParseBlob(input, out var localToRemotePageId, out var remoteToLocalPageId))
-            {
-                return (localToRemotePageId, remoteToLocalPageId);
-            }
-
-            Console.WriteLine(
-                $"Invalid connection string. It should start with '{BlobPrefix}', get it from the local-side setup."
-            );
-        }
-    }
-
-    private static bool TryParseBlob(
-        string input,
-        out long localToRemotePageId,
-        out long remoteToLocalPageId
-    )
-    {
-        localToRemotePageId = 0;
-        remoteToLocalPageId = 0;
-
-        if (!input.StartsWith(BlobPrefix, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        try
-        {
-            var json = Encoding.UTF8.GetString(
-                Base64Url.DecodeFromChars(input.AsSpan(BlobPrefix.Length))
-            );
-
-            var node = JsonNode.Parse(json);
-
-            localToRemotePageId = node?["localToRemotePageId"]?.GetValue<long>() ?? 0;
-            remoteToLocalPageId = node?["remoteToLocalPageId"]?.GetValue<long>() ?? 0;
-        }
-        catch (Exception ex)
-            when (ex is FormatException or JsonException or InvalidOperationException)
-        {
-            return false;
-        }
-
-        return localToRemotePageId > 0 && remoteToLocalPageId > 0;
     }
 
     private static long PromptPageId(IConsolePrompter prompter, string label)

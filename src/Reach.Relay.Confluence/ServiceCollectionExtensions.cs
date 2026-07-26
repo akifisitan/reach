@@ -7,7 +7,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddConfluenceRelay(
         this IServiceCollection services,
         IConfiguration configuration,
-        string appDataBasePath
+        string basePath
     )
     {
         services.AddSingleton<ConfluenceCommentRelay>();
@@ -17,7 +17,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ICredentialFileStore>(
             new DpapiCredentialFileStore(
-                Path.Combine(appDataBasePath, ConfluenceRelaySetup.CredentialFileName),
+                Path.Combine(basePath, ConfluenceRelaySetup.CredentialFileName),
                 ConfluenceRelaySetup.CredentialEntropy
             )
         );

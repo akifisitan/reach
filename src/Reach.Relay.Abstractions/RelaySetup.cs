@@ -4,9 +4,9 @@ public interface IRelaySetup
 {
     string Name { get; }
 
-    bool IsComplete(string appDataBasePath);
+    bool IsComplete(string basePath);
 
-    Task<int> RunAsync(string appDataBasePath, CancellationToken cancellationToken = default);
+    Task<int> RunAsync(string basePath, CancellationToken cancellationToken);
 }
 
 public sealed class RelaySetupRequiredException : Exception

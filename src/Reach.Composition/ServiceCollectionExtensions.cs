@@ -13,7 +13,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddComposition(
         this IServiceCollection services,
         IConfiguration configuration,
-        string appDataBasePath
+        string basePath
     )
     {
         services.AddPluginAbstractions();
@@ -30,8 +30,8 @@ public static class ServiceCollectionExtensions
         );
         services.AddSingleton<ISingleAppInstanceLock, SingleAppInstanceLock>();
 
-        services.AddConfluenceRelay(configuration, appDataBasePath);
-        // services.AddLocalFileRelay();
+        services.AddConfluenceRelay(configuration, basePath);
+        //services.AddLocalFileRelay();
 
         services.AddPersistence();
 

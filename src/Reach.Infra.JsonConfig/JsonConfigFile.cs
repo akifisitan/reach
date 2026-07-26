@@ -6,12 +6,7 @@ namespace Reach.Infra.JsonConfig;
 public interface IJsonConfigFile
 {
     JsonObject Read();
-
-    Task SetSectionAsync(
-        string sectionName,
-        JsonObject section,
-        CancellationToken cancellationToken = default
-    );
+    void SetSection(string sectionName, JsonObject section);
 }
 
 public sealed class JsonConfigFile : IJsonConfigFile
@@ -42,11 +37,7 @@ public sealed class JsonConfigFile : IJsonConfigFile
         }
     }
 
-    public async Task SetSectionAsync(
-        string sectionName,
-        JsonObject section,
-        CancellationToken cancellationToken = default
-    )
+    public void SetSection(string sectionName, JsonObject section)
     {
         var root = Read();
 
@@ -59,7 +50,6 @@ public sealed class JsonConfigFile : IJsonConfigFile
             Directory.CreateDirectory(directory);
         }
 
-        await File.WriteAllTextAsync(_filePath, root.ToJsonString(WriteOptions), cancellationToken)
-            .ConfigureAwait(false);
+        File.WriteAllText(_filePath, root.ToJsonString(WriteOptions));
     }
 }
