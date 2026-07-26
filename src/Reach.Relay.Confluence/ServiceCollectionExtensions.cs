@@ -26,6 +26,8 @@ public static class ServiceCollectionExtensions
             DpapiConfluenceUserCredentialProvider
         >();
 
+        services.AddSingleton<IRelaySetup, ConfluenceRelaySetup>();
+
         services.AddSingleton<ConfluenceStartupCheck>();
 
         services
