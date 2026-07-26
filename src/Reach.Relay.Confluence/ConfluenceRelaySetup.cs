@@ -128,36 +128,17 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
         try
         {
-            using var currentUserResponse = await httpClient
-                .GetAsync("confluence/rest/api/user/current", cancellationToken)
+            await ConfluenceConfigurationCheck
+                .CheckAsync(httpClient, localToRemotePageId, remoteToLocalPageId, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (
-                currentUserResponse.StatusCode
-                is HttpStatusCode.Unauthorized
-                    or HttpStatusCode.Forbidden
-            )
-            {
-                return $"authentication failed ({(int)currentUserResponse.StatusCode}). Check the personal access token.";
-            }
-
-            currentUserResponse.EnsureSuccessStatusCode();
-
-            foreach (var pageId in new[] { localToRemotePageId, remoteToLocalPageId })
-            {
-                using var pageResponse = await httpClient
-                    .GetAsync($"confluence/rest/api/content/{pageId}", cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (pageResponse.StatusCode == HttpStatusCode.NotFound)
-                {
-                    return $"page {pageId} not found. Check the page ID.";
-                }
-
-                pageResponse.EnsureSuccessStatusCode();
-            }
-
             return null;
+        }
+        catch (HttpRequestException ex) when (ConfluenceConfigurationCheck.IsConfigurationError(ex))
+        {
+            return ex.StatusCode == HttpStatusCode.NotFound
+                ? "one or more pages were not found. Check the page IDs."
+                : $"authentication failed ({(int)ex.StatusCode!}). Check the personal access token.";
         }
         catch (HttpRequestException ex)
         {

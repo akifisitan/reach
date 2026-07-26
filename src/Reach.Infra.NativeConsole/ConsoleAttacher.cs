@@ -13,12 +13,7 @@ public sealed partial class ConsoleAttacher : IConsoleAttacher
 
     public void EnsureAttached()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new InvalidOperationException("Must be on windows");
-        }
-
-        if (GetConsoleWindow() != IntPtr.Zero)
+        if (!OperatingSystem.IsWindows() || GetConsoleWindow() != IntPtr.Zero)
         {
             return;
         }

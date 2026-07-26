@@ -26,7 +26,7 @@ public static class ServiceCollectionExtensions
             DpapiConfluenceUserCredentialProvider
         >();
 
-        // services.AddHostedService<ConfluenceStartupCheck>();
+        services.AddSingleton<ConfluenceStartupCheck>();
 
         services
             .AddOptions<ConfluenceOptions>()

@@ -135,7 +135,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                 {
                     _logger.ZLogError(
                         ex,
-                        $"Confluence authentication or authorization failed. Restart the application to reconfigure the credential."
+                        $"Confluence authentication or authorization failed. Restart the application to reconfigure the credential"
                     );
                 }
                 else
