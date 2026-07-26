@@ -34,7 +34,7 @@ internal static class ServiceCollectionExtensions
         );
 
         services.AddResiliencePipeline(
-            AppConstants.DefaultRetryPolicy,
+            Constants.DefaultRetryPolicy,
             x =>
             {
                 x.AddRetry(

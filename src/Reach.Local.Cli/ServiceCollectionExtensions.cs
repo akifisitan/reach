@@ -45,7 +45,7 @@ internal static class ServiceCollectionExtensions
                         Environment.GetEnvironmentVariable(AppConstants.ShouldNotBootServerEnvVar),
                         out var shouldNotBootServer
                     ) && shouldNotBootServer;
-                x.ServerBinaryPath = AppPaths.ServerBinaryPath;
+                x.ServerBinaryPath = Path.Combine(Environment.CurrentDirectory, "reachld.exe");
             });
 
         return services;
