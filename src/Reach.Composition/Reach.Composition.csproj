@@ -3,12 +3,14 @@
     <OutputType>Library</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <!-- Build-time relay transport selection: exactly one relay is referenced and compiled in. -->
+    <RelayTransport Condition="'$(RelayTransport)' == ''">confluence</RelayTransport>
+    <DefineConstants Condition="'$(RelayTransport)' == 'confluence'"
+      >$(DefineConstants);RELAY_CONFLUENCE</DefineConstants>
   </PropertyGroup>
-  <Import Project="Reach.Composition.buildconfig.targets" />
-  <Import
-    Project="Reach.Composition.buildconfig.props"
-    Condition="Exists('Reach.Composition.buildconfig.props')"
-  />
+  <PropertyGroup>
+    <RelayTransport>confluence</RelayTransport>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />
@@ -17,7 +19,9 @@
     <PackageReference Include="Polly.Extensions" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Reach.Infra.NativeConsole\Reach.Infra.NativeConsole.csproj" />
     <ProjectReference Include="..\Reach.Infra.Persistence\Reach.Infra.Persistence.csproj" />
+    <ProjectReference Include="..\Reach.Relay.Abstractions\Reach.Relay.Abstractions.csproj" />
     <!-- Composition contains 1 relay + n plugins -->
     <!-- Relay -->
     <ProjectReference Include="..\Reach.Relay.Confluence\Reach.Relay.Confluence.csproj" />

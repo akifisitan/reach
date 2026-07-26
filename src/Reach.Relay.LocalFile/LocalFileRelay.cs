@@ -28,7 +28,12 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
         CancellationToken cancellationToken = default
     )
     {
-        return InnerPoll<RelayCommand>(_options.LocalToRemoteFilePath, options, cancellationToken);
+        return InnerPoll<RelayCommand>(
+            _options.LocalToRemoteFilePath,
+            "localfile.local_to_remote",
+            options,
+            cancellationToken
+        );
     }
 
     public IAsyncEnumerable<RelayCommandResult> PollFromRemote(
@@ -38,6 +43,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     {
         return InnerPoll<RelayCommandResult>(
             _options.RemoteToLocalFilePath,
+            "localfile.remote_to_local",
             options,
             cancellationToken
         );
@@ -45,12 +51,13 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
 
     private async IAsyncEnumerable<TOut> InnerPoll<TOut>(
         string filePath,
+        string cursorName,
         PollingOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
         var defaultCursor = new RelayCursor(0, DateTimeOffset.Now.Subtract(TimeSpan.FromDays(1)));
-        var cursor = await _cursorStorage.Retrieve(cancellationToken) ?? defaultCursor;
+        var cursor = await _cursorStorage.Retrieve(cursorName, cancellationToken) ?? defaultCursor;
 
         HashSet<string> processedEntries = [];
 
@@ -73,7 +80,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
 
                 cursor = defaultCursor;
 
-                await _cursorStorage.Store(cursor, cancellationToken);
+                await _cursorStorage.Store(cursorName, cursor, cancellationToken);
 
                 continue;
             }
@@ -146,7 +153,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
                 CreationTime = latestCreatedAt,
             };
 
-            await _cursorStorage.Store(cursor, cancellationToken);
+            await _cursorStorage.Store(cursorName, cursor, cancellationToken);
 
             await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
         }
