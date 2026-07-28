@@ -1,15 +1,14 @@
 param(
-    [ValidateSet('Aot', 'TrimmedReadyToRun')]
-    [string] $Mode = 'Aot',
-
+    [ValidateSet('Aot', 'Regular')]
+    [string] $Mode = 'Regular',
     [string] $Runtime = 'win-x64',
-
     [string] $Configuration = 'Release',
-
     [string] $OutputRoot = (Join-Path $PSScriptRoot 'artifacts/publish')
 )
 
 $ErrorActionPreference = 'Stop'
+
+$commonPublishProperties = @()
 
 $projects = @(
     'src/Reach.Local.Cli/Reach.Local.Cli.csproj',
@@ -23,11 +22,12 @@ $publishProperties = switch ($Mode) {
             '-p:PublishAot=true'
         )
     }
-    'TrimmedReadyToRun' {
+    'Regular' {
         @(
             '-p:PublishAot=false',
+            '-p:PublishSingleFile=true',
             '-p:PublishTrimmed=true',
-            '-p:PublishReadyToRun=true'
+            '-p:EnableCompressionInSingleFile=true'
         )
     }
 }
@@ -36,10 +36,20 @@ foreach ($project in $projects) {
     $projectName = [System.IO.Path]::GetFileNameWithoutExtension($project)
     $outputPath = Join-Path $OutputRoot (Join-Path $Mode (Join-Path $Runtime $projectName))
 
-    dotnet publish $project `
-        --configuration $Configuration `
-        --runtime $Runtime `
-        --self-contained true `
-        --output $outputPath `
-        @publishProperties
+    $publishArgs = @(
+        'publish',
+        $project,
+        '--configuration',
+        $Configuration,
+        '--runtime',
+        $Runtime,
+        '--self-contained',
+        'true',
+        '--output',
+        $outputPath
+    ) + $commonPublishProperties + $publishProperties
+
+    dotnet @publishArgs
+
+    Get-ChildItem -LiteralPath $outputPath -Include '*.pdb', '*.xml' -File -Recurse | Remove-Item -Force
 }
