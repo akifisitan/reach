@@ -17,8 +17,6 @@ public static class ServiceCollectionExtensions
         string basePath
     )
     {
-        services.AddMessageHandling();
-
         services.AddSingleton(CreateJsonSerializerOptions);
         services.AddSingleton(sp => new RelayJsonPayloadSerializer(
             sp.GetRequiredService<JsonSerializerOptions>()

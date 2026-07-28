@@ -7,11 +7,11 @@ namespace Reach.Module;
 /// Registers everything that makes up a single feature (CLI command, JSON serialization
 /// metadata, handlers) in one place. See <see cref="Extensions.AddFeature" />.
 /// </summary>
-public sealed class FeatureBuilder
+public sealed class ModuleFeatureBuilder
 {
     private readonly IServiceCollection _services;
 
-    internal FeatureBuilder(IServiceCollection services)
+    internal ModuleFeatureBuilder(IServiceCollection services)
     {
         _services = services;
     }
@@ -20,7 +20,7 @@ public sealed class FeatureBuilder
     /// Registers the feature's CLI command. If it implements <see cref="ICliCommand" /> it is
     /// also registered as one, so the root command picks it up.
     /// </summary>
-    public FeatureBuilder WithCliCommand<
+    public ModuleFeatureBuilder WithCliCommand<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCliCommand
     >()
         where TCliCommand : class
@@ -41,7 +41,7 @@ public sealed class FeatureBuilder
     /// Registers the feature's JSON serialization metadata (polymorphic type registrations
     /// and the source-generated serializer context for the feature's types).
     /// </summary>
-    public FeatureBuilder WithJson<
+    public ModuleFeatureBuilder WithJson<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
             TJsonTypeInfoRegistration
     >()
@@ -57,7 +57,7 @@ public sealed class FeatureBuilder
     /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="CliCommandPayload" />/
     /// <see cref="CliCommandResult" />).
     /// </summary>
-    public FeatureBuilder WithCliCommandHandler<
+    public ModuleFeatureBuilder WithCliCommandHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandler<CliCommandPayload, CliCommandResult> =>
@@ -68,7 +68,7 @@ public sealed class FeatureBuilder
     /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RpcPayload" />/
     /// <see cref="RpcResult" />).
     /// </summary>
-    public FeatureBuilder WithRpcHandler<
+    public ModuleFeatureBuilder WithRpcHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandler<RpcPayload, RpcResult> =>
@@ -79,7 +79,7 @@ public sealed class FeatureBuilder
     /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RelayCommand" />/
     /// <see cref="RelayCommandResult" />).
     /// </summary>
-    public FeatureBuilder WithRelayCommandHandler<
+    public ModuleFeatureBuilder WithRelayCommandHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandler<RelayCommand, RelayCommandResult> =>
@@ -90,7 +90,7 @@ public sealed class FeatureBuilder
     /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="RelayCommandResult" />/
     /// <see cref="Unit" />).
     /// </summary>
-    public FeatureBuilder WithRelayCommandResultHandler<
+    public ModuleFeatureBuilder WithRelayCommandResultHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandler<RelayCommandResult, Unit> =>
@@ -100,7 +100,7 @@ public sealed class FeatureBuilder
     /// Registers a handler for the given base payload/result pair
     /// (e.g. <see cref="RpcPayload" />/<see cref="RpcResult" />).
     /// </summary>
-    public FeatureBuilder WithHandler<
+    public ModuleFeatureBuilder WithHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler,
         TBasePayload,
         TBaseResult
