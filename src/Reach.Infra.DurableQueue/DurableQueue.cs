@@ -44,8 +44,23 @@ internal sealed class DurableQueue<T> : IDurableQueue<T>
         return _repository.Complete(_idSelector(value), cancellationToken);
     }
 
+    public Task Complete(T value, string resultData, CancellationToken cancellationToken)
+    {
+        return _repository.Complete(_idSelector(value), resultData, cancellationToken);
+    }
+
     public Task Fail(T value, CancellationToken cancellationToken)
     {
         return _repository.Fail(_idSelector(value), cancellationToken);
+    }
+
+    public Task<UnpostedResult?> PickUnposted(CancellationToken cancellationToken)
+    {
+        return _repository.PickUnposted(cancellationToken);
+    }
+
+    public Task MarkPosted(string id, CancellationToken cancellationToken)
+    {
+        return _repository.MarkPosted(id, cancellationToken);
     }
 }

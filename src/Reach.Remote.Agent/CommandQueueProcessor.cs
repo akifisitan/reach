@@ -11,22 +11,22 @@ internal sealed class CommandQueueProcessor
 {
     private readonly ILogger<CommandQueueProcessor> _logger;
     private readonly IDurableQueue<RelayCommand> _commandQueue;
-    private readonly IRemoteRelay _relay;
     private readonly IHandlerDispatcher<RelayCommand, RelayCommandResult> _handler;
+    private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly ResiliencePipeline _retryPipeline;
 
     public CommandQueueProcessor(
         ILogger<CommandQueueProcessor> logger,
         IDurableQueue<RelayCommand> commandQueue,
-        IRemoteRelay relay,
         IHandlerDispatcher<RelayCommand, RelayCommandResult> handler,
+        IRelayPayloadSerializer payloadSerializer,
         ResiliencePipelineProvider<string> resiliencePipelineProvider
     )
     {
         _logger = logger;
         _commandQueue = commandQueue;
-        _relay = relay;
         _handler = handler;
+        _payloadSerializer = payloadSerializer;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(Constants.DefaultRetryPolicy);
     }
 
@@ -60,16 +60,16 @@ internal sealed class CommandQueueProcessor
                 continue;
             }
 
-            var isSuccess = false;
+            string? resultData = null;
 
             try
             {
-                // TODO: Handle is mostly a costly operation, so maybe we store the result as well and post to local from a separate workflow?
+                // Handle is a costly operation, so the result is stored with the queue entry
+                // and posted to local by a separate workflow (see CommandResultPoster). This
+                // way a posting failure never causes the command to be handled again
                 var commandResult = await _handler.Handle(value, cancellationToken);
 
-                await _relay.PostToLocal(commandResult, cancellationToken);
-
-                isSuccess = true;
+                resultData = _payloadSerializer.Serialize(commandResult);
             }
             catch (Exception ex)
             {
@@ -81,9 +81,9 @@ internal sealed class CommandQueueProcessor
                 await _retryPipeline.ExecuteAsync(
                     async ct =>
                     {
-                        if (isSuccess)
+                        if (resultData is not null)
                         {
-                            await _commandQueue.Complete(value, ct);
+                            await _commandQueue.Complete(value, resultData, ct);
                         }
                         else
                         {

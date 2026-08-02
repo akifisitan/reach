@@ -78,6 +78,7 @@ internal static class ServiceCollectionExtensions
             });
 
         services.AddSingleton<CommandQueueProcessor>();
+        services.AddSingleton<CommandResultPoster>();
         services.AddSingleton<LocalRelayPoller>();
 
         services.AddHostedService<RemoteAgentHostedService>();
