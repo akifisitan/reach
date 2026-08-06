@@ -12,21 +12,21 @@ internal sealed class CommandQueueProcessor
     private readonly ILogger<CommandQueueProcessor> _logger;
     private readonly IDurableQueue<RelayCommand> _commandQueue;
     private readonly IHandlerDispatcher<RelayCommand, RelayCommandResult> _handler;
-    private readonly IRelayPayloadSerializer _payloadSerializer;
+    private readonly CommandResultOutbox _commandResultOutbox;
     private readonly ResiliencePipeline _retryPipeline;
 
     public CommandQueueProcessor(
         ILogger<CommandQueueProcessor> logger,
         IDurableQueue<RelayCommand> commandQueue,
         IHandlerDispatcher<RelayCommand, RelayCommandResult> handler,
-        IRelayPayloadSerializer payloadSerializer,
+        CommandResultOutbox commandResultOutbox,
         ResiliencePipelineProvider<string> resiliencePipelineProvider
     )
     {
         _logger = logger;
         _commandQueue = commandQueue;
         _handler = handler;
-        _payloadSerializer = payloadSerializer;
+        _commandResultOutbox = commandResultOutbox;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(Constants.DefaultRetryPolicy);
     }
 
@@ -36,15 +36,15 @@ internal sealed class CommandQueueProcessor
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            RelayCommand? value;
+            RelayCommand? command;
 
             try
             {
-                value = isForRetry
+                command = isForRetry
                     ? await _commandQueue.PickForRetry(cancellationToken)
                     : await _commandQueue.Pick(cancellationToken);
 
-                if (value is null)
+                if (command is null)
                 {
                     await Task.Delay(Random.Shared.Next(1500, 1700), cancellationToken);
 
@@ -60,16 +60,13 @@ internal sealed class CommandQueueProcessor
                 continue;
             }
 
-            string? resultData = null;
+            RelayCommandResult? commandResult = null;
 
             try
             {
-                // Handle is a costly operation, so the result is stored with the queue entry
-                // and posted to local by a separate workflow (see CommandResultPoster). This
-                // way a posting failure never causes the command to be handled again
-                var commandResult = await _handler.Handle(value, cancellationToken);
-
-                resultData = _payloadSerializer.Serialize(commandResult);
+                // Handler results are written to an outbox with command completion so a
+                // posting failure never causes this potentially costly handler to run again.
+                commandResult = await _handler.Handle(command, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -81,13 +78,17 @@ internal sealed class CommandQueueProcessor
                 await _retryPipeline.ExecuteAsync(
                     async ct =>
                     {
-                        if (resultData is not null)
+                        if (commandResult is not null)
                         {
-                            await _commandQueue.Complete(value, resultData, ct);
+                            await _commandResultOutbox.CompleteCommandWithResult(
+                                command,
+                                commandResult,
+                                ct
+                            );
                         }
                         else
                         {
-                            await _commandQueue.Fail(value, ct);
+                            await _commandQueue.Fail(command, ct);
                         }
                     },
                     cancellationToken

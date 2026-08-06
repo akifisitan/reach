@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Reach.Infra.Persistence;
@@ -10,10 +11,13 @@ internal interface IDurableQueueRepository : IDbInitializable
     Task<QueueRecord?> Pick(CancellationToken cancellationToken);
     Task<QueueRecord?> PickForRetry(CancellationToken cancellationToken);
     Task Complete(string id, CancellationToken cancellationToken);
-    Task Complete(string id, string resultData, CancellationToken cancellationToken);
+    Task Complete(
+        string id,
+        DbConnection connection,
+        DbTransaction? transaction,
+        CancellationToken cancellationToken
+    );
     Task Fail(string id, CancellationToken cancellationToken);
-    Task<UnpostedResult?> PickUnposted(CancellationToken cancellationToken);
-    Task MarkPosted(string id, CancellationToken cancellationToken);
 }
 
 internal sealed class DurableQueueRepository : IDurableQueueRepository
@@ -54,9 +58,7 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                 try_count INTEGER NOT NULL,
                 last_try_time TEXT,
                 next_try_time TEXT,
-                completion_time TEXT,
-                result_data TEXT,
-                posted_time TEXT
+                completion_time TEXT
             ) STRICT;
 
             CREATE INDEX IF NOT EXISTS idx_{_tableName}_creation_time_status ON {_tableName}(creation_time, status);
@@ -162,6 +164,16 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
     {
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
 
+        await Complete(id, connection, transaction: null, cancellationToken);
+    }
+
+    public async Task Complete(
+        string id,
+        DbConnection connection,
+        DbTransaction? transaction,
+        CancellationToken cancellationToken
+    )
+    {
         await connection.ExecuteAsync(
             $"""
             UPDATE {_tableName}
@@ -173,59 +185,8 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                 Id = id,
                 Status = QueueRecordStatus.Success,
                 CompletionTime = DateTimeOffset.Now.ToIsoString(),
-            }
-        );
-    }
-
-    public async Task Complete(string id, string resultData, CancellationToken cancellationToken)
-    {
-        await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
-
-        await connection.ExecuteAsync(
-            $"""
-            UPDATE {_tableName}
-            SET status = $Status, result_data = $ResultData, completion_time = $CompletionTime
-            WHERE id = $Id
-            """,
-            new
-            {
-                Id = id,
-                Status = QueueRecordStatus.Success,
-                ResultData = resultData,
-                CompletionTime = DateTimeOffset.Now.ToIsoString(),
-            }
-        );
-    }
-
-    public async Task<UnpostedResult?> PickUnposted(CancellationToken cancellationToken)
-    {
-        await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
-
-        return await connection.QuerySingleOrDefaultAsync<UnpostedResult>(
-            $"""
-            SELECT id, result_data
-            FROM {_tableName}
-            WHERE status = $Status
-            AND result_data IS NOT NULL
-            AND posted_time IS NULL
-            ORDER BY completion_time
-            LIMIT 1
-            """,
-            new { Status = QueueRecordStatus.Success }
-        );
-    }
-
-    public async Task MarkPosted(string id, CancellationToken cancellationToken)
-    {
-        await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
-
-        await connection.ExecuteAsync(
-            $"""
-            UPDATE {_tableName}
-            SET posted_time = $PostedTime
-            WHERE id = $Id
-            """,
-            new { Id = id, PostedTime = DateTimeOffset.Now.ToIsoString() }
+            },
+            transaction: transaction
         );
     }
 

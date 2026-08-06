@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace Reach.Infra.DurableQueue;
 
 internal sealed class DurableQueue<T> : IDurableQueue<T>
@@ -44,23 +46,18 @@ internal sealed class DurableQueue<T> : IDurableQueue<T>
         return _repository.Complete(_idSelector(value), cancellationToken);
     }
 
-    public Task Complete(T value, string resultData, CancellationToken cancellationToken)
+    public Task Complete(
+        T value,
+        DbConnection connection,
+        DbTransaction transaction,
+        CancellationToken cancellationToken
+    )
     {
-        return _repository.Complete(_idSelector(value), resultData, cancellationToken);
+        return _repository.Complete(_idSelector(value), connection, transaction, cancellationToken);
     }
 
     public Task Fail(T value, CancellationToken cancellationToken)
     {
         return _repository.Fail(_idSelector(value), cancellationToken);
-    }
-
-    public Task<UnpostedResult?> PickUnposted(CancellationToken cancellationToken)
-    {
-        return _repository.PickUnposted(cancellationToken);
-    }
-
-    public Task MarkPosted(string id, CancellationToken cancellationToken)
-    {
-        return _repository.MarkPosted(id, cancellationToken);
     }
 }

@@ -1,7 +1,6 @@
 using Polly;
 using Polly.Registry;
 using Reach.Hosting;
-using Reach.Infra.DurableQueue;
 using Reach.Relay;
 
 namespace Reach.Remote.Agent;
@@ -9,23 +8,20 @@ namespace Reach.Remote.Agent;
 internal sealed class CommandResultPoster
 {
     private readonly ILogger<CommandResultPoster> _logger;
-    private readonly IDurableQueue<RelayCommand> _commandQueue;
+    private readonly CommandResultOutbox _commandResultOutbox;
     private readonly IRemoteRelay _relay;
-    private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly ResiliencePipeline _retryPipeline;
 
     public CommandResultPoster(
         ILogger<CommandResultPoster> logger,
-        IDurableQueue<RelayCommand> commandQueue,
         IRemoteRelay relay,
-        IRelayPayloadSerializer payloadSerializer,
+        CommandResultOutbox commandResultOutbox,
         ResiliencePipelineProvider<string> resiliencePipelineProvider
     )
     {
         _logger = logger;
-        _commandQueue = commandQueue;
         _relay = relay;
-        _payloadSerializer = payloadSerializer;
+        _commandResultOutbox = commandResultOutbox;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(Constants.DefaultRetryPolicy);
     }
 
@@ -35,13 +31,13 @@ internal sealed class CommandResultPoster
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            UnpostedResult? unposted;
+            CommandResultOutboxItem? item;
 
             try
             {
-                unposted = await _commandQueue.PickUnposted(cancellationToken);
+                item = await _commandResultOutbox.PickPending(cancellationToken);
 
-                if (unposted is null)
+                if (item is null)
                 {
                     await Task.Delay(Random.Shared.Next(1500, 1700), cancellationToken);
 
@@ -50,7 +46,7 @@ internal sealed class CommandResultPoster
             }
             catch (Exception ex)
             {
-                _logger.ZLogError(ex, $"An error occurred while picking an unposted result");
+                _logger.ZLogError(ex, $"An error occurred while picking an outbox result");
 
                 await Task.Delay(Random.Shared.Next(2050, 2200), cancellationToken);
 
@@ -59,23 +55,29 @@ internal sealed class CommandResultPoster
 
             try
             {
-                var result = _payloadSerializer.Deserialize<RelayCommandResult>(
-                    unposted.ResultData
-                );
-
-                await _relay.PostToLocal(result, cancellationToken);
+                await _relay.PostToLocal(item.Result, cancellationToken);
             }
             catch (Exception ex)
             {
-                // TODO: maybe add backoff since a failed one can block others?
-                // Posting failures are retried forever: the result stays unposted and the
-                // local side dedups reposts via AlreadyQueuedException
                 _logger.ZLogError(
                     ex,
-                    $"An error occurred while posting result {unposted.Id} to local, will retry"
+                    $"An error occurred while posting result {item.CommandId} to local, will retry"
                 );
 
-                await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
+                try
+                {
+                    await _commandResultOutbox.MarkPendingForRetry(
+                        item.CommandId,
+                        cancellationToken
+                    );
+                }
+                catch (Exception updateEx)
+                {
+                    _logger.ZLogError(
+                        updateEx,
+                        $"An error occurred while scheduling result {item.CommandId} for retry"
+                    );
+                }
 
                 continue;
             }
@@ -85,7 +87,7 @@ internal sealed class CommandResultPoster
                 await _retryPipeline.ExecuteAsync(
                     async ct =>
                     {
-                        await _commandQueue.MarkPosted(unposted.Id, ct);
+                        await _commandResultOutbox.MarkPosted(item.CommandId, ct);
                     },
                     cancellationToken
                 );

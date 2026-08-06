@@ -71,6 +71,13 @@ internal static class ServiceCollectionExtensions
         );
 
         services
+            .AddOptions<CommandResultOutboxOptions>()
+            .Configure(x =>
+            {
+                x.TableName = "command_result_outbox";
+            });
+
+        services
             .AddOptions<DbConnectionFactoryOptions>()
             .Configure(x =>
             {
@@ -79,6 +86,8 @@ internal static class ServiceCollectionExtensions
 
         services.AddSingleton<CommandQueueProcessor>();
         services.AddSingleton<CommandResultPoster>();
+        services.AddSingleton<CommandResultOutbox>();
+        services.AddSingleton<IDbInitializable>(sp => sp.GetRequiredService<CommandResultOutbox>());
         services.AddSingleton<LocalRelayPoller>();
 
         services.AddHostedService<RemoteAgentHostedService>();
