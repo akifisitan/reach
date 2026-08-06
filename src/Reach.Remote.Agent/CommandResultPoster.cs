@@ -1,6 +1,7 @@
 using Polly;
 using Polly.Registry;
 using Reach.Hosting;
+using Reach.Infra.CommandResultOutbox;
 using Reach.Relay;
 
 namespace Reach.Remote.Agent;

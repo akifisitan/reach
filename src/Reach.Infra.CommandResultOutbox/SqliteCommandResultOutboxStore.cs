@@ -4,22 +4,24 @@ using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
 using Reach.Relay;
 
-namespace Reach.Remote.Agent;
+namespace Reach.Infra.CommandResultOutbox;
 
-internal sealed class CommandResultOutbox : IDbInitializable
+public sealed class SqliteCommandResultOutboxStore : ICommandResultOutboxStore
 {
     private readonly DbConnectionFactory _dbConnectionFactory;
     private readonly IDurableQueue<RelayCommand> _commandQueue;
-    private readonly ILogger<CommandResultOutbox> _logger;
+    private readonly ILogger<SqliteCommandResultOutboxStore> _logger;
     private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly CommandResultOutboxOptions _options;
+    private readonly SqliteCommandResultOutboxOptions _sqliteOptions;
 
-    public CommandResultOutbox(
+    public SqliteCommandResultOutboxStore(
         DbConnectionFactory dbConnectionFactory,
         IDurableQueue<RelayCommand> commandQueue,
-        ILogger<CommandResultOutbox> logger,
+        ILogger<SqliteCommandResultOutboxStore> logger,
         IRelayPayloadSerializer payloadSerializer,
-        IOptions<CommandResultOutboxOptions> options
+        IOptions<CommandResultOutboxOptions> options,
+        IOptions<SqliteCommandResultOutboxOptions> sqliteOptions
     )
     {
         _dbConnectionFactory = dbConnectionFactory;
@@ -27,17 +29,18 @@ internal sealed class CommandResultOutbox : IDbInitializable
         _logger = logger;
         _payloadSerializer = payloadSerializer;
         _options = options.Value;
+        _sqliteOptions = sqliteOptions.Value;
     }
 
     public void EnsureCreated()
     {
-        _logger.ZLogDebug($"Ensuring {_options.TableName} schema is created");
+        _logger.ZLogDebug($"Ensuring {_sqliteOptions.TableName} schema is created");
 
         using var connection = _dbConnectionFactory.CreateConnection();
 
         connection.Execute(
             $"""
-            CREATE TABLE IF NOT EXISTS {_options.TableName}(
+            CREATE TABLE IF NOT EXISTS {_sqliteOptions.TableName}(
                 command_id TEXT PRIMARY KEY,
                 status INTEGER NOT NULL,
                 result_data TEXT NOT NULL,
@@ -50,7 +53,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
                 poison_error TEXT
             ) STRICT;
 
-            CREATE INDEX IF NOT EXISTS idx_{_options.TableName}_status_next_try_time ON {_options.TableName}(status, next_try_time);
+            CREATE INDEX IF NOT EXISTS idx_{_sqliteOptions.TableName}_status_next_try_time ON {_sqliteOptions.TableName}(status, next_try_time);
             """
         );
     }
@@ -61,13 +64,6 @@ internal sealed class CommandResultOutbox : IDbInitializable
         CancellationToken cancellationToken
     )
     {
-        if (command.Id != result.CommandId)
-        {
-            throw new InvalidOperationException(
-                $"Command result {nameof(result.CommandId)} does not match command id"
-            );
-        }
-
         await using var connection = await _dbConnectionFactory.CreateConnection(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
@@ -75,7 +71,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
         {
             await connection.ExecuteAsync(
                 $"""
-                INSERT INTO {_options.TableName}(command_id, status, result_data, creation_time, try_count, last_try_time, next_try_time, posted_time, poison_time, poison_error)
+                INSERT INTO {_sqliteOptions.TableName}(command_id, status, result_data, creation_time, try_count, last_try_time, next_try_time, posted_time, poison_time, poison_error)
                 VALUES ($CommandId, $Status, $ResultData, $CreationTime, 0, NULL, NULL, NULL, NULL, NULL)
                 """,
                 new
@@ -107,7 +103,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
             $"""
             WITH next_record AS (
                 SELECT command_id
-                FROM {_options.TableName}
+                FROM {_sqliteOptions.TableName}
                 WHERE (
                     status = $PendingStatus
                     AND (next_try_time IS NULL OR next_try_time <= $Now)
@@ -119,7 +115,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
                 ORDER BY creation_time
                 LIMIT 1
             )
-            UPDATE {_options.TableName}
+            UPDATE {_sqliteOptions.TableName}
             SET status = $NextStatus, try_count = try_count + 1, last_try_time = $Now, next_try_time = NULL
             WHERE command_id = (SELECT command_id FROM next_record)
             RETURNING command_id, result_data;
@@ -166,7 +162,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
 
         await connection.ExecuteAsync(
             $"""
-            UPDATE {_options.TableName}
+            UPDATE {_sqliteOptions.TableName}
             SET status = $Status, posted_time = $PostedTime, next_try_time = NULL
             WHERE command_id = $CommandId
             """,
@@ -186,7 +182,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
         var record = await connection.QuerySingleAsync<DbOutboxRetryRecord>(
             $"""
             SELECT try_count
-            FROM {_options.TableName}
+            FROM {_sqliteOptions.TableName}
             WHERE command_id = $CommandId
             """,
             new { CommandId = commandId }
@@ -201,7 +197,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
 
         await connection.ExecuteAsync(
             $"""
-            UPDATE {_options.TableName}
+            UPDATE {_sqliteOptions.TableName}
             SET status = $Status, next_try_time = $NextTryTime
             WHERE command_id = $CommandId
             """,
@@ -224,7 +220,7 @@ internal sealed class CommandResultOutbox : IDbInitializable
 
         await connection.ExecuteAsync(
             $"""
-            UPDATE {_options.TableName}
+            UPDATE {_sqliteOptions.TableName}
             SET status = $Status, poison_time = $PoisonTime, poison_error = $PoisonError
             WHERE command_id = $CommandId
             """,
@@ -237,26 +233,4 @@ internal sealed class CommandResultOutbox : IDbInitializable
             }
         );
     }
-}
-
-internal sealed record CommandResultOutboxItem(string CommandId, RelayCommandResult Result);
-
-internal sealed record CommandResultOutboxOptions
-{
-    public required string TableName { get; set; }
-    public TimeSpan ProcessingLease { get; set; } = TimeSpan.FromMinutes(5);
-    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromSeconds(2);
-    public TimeSpan RetryMaxDelay { get; set; } = TimeSpan.FromMinutes(5);
-}
-
-internal sealed record DbCommandResultOutboxRecord(string CommandId, string ResultData);
-
-internal sealed record DbOutboxRetryRecord(int TryCount);
-
-internal enum CommandResultOutboxStatus
-{
-    Pending = 0,
-    Processing = 1,
-    Posted = 2,
-    Poisoned = 3,
 }

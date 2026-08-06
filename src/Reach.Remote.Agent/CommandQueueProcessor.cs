@@ -1,6 +1,7 @@
 using Polly;
 using Polly.Registry;
 using Reach.Hosting;
+using Reach.Infra.CommandResultOutbox;
 using Reach.Infra.DurableQueue;
 using Reach.Module;
 using Reach.Relay;
@@ -64,8 +65,6 @@ internal sealed class CommandQueueProcessor
 
             try
             {
-                // Handler results are written to an outbox with command completion so a
-                // posting failure never causes this potentially costly handler to run again.
                 commandResult = await _handler.Handle(command, cancellationToken);
             }
             catch (Exception ex)
@@ -96,7 +95,7 @@ internal sealed class CommandQueueProcessor
             }
             catch (Exception ex)
             {
-                _logger.ZLogError(ex, $"An error occurred while updating value");
+                _logger.ZLogError(ex, $"An error occurred while updating command");
             }
         }
     }
