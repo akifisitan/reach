@@ -32,8 +32,6 @@ internal sealed class LocalRelayPoller
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             try
             {
                 await using var enumerator = _relay

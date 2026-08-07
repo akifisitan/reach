@@ -30,8 +30,6 @@ internal sealed class CommandResultPoster
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             CommandResultOutboxItem? item;
 
             try

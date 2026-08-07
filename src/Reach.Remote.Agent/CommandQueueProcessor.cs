@@ -35,8 +35,6 @@ internal sealed class CommandQueueProcessor
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             RelayCommand? command;
 
             try
