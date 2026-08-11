@@ -42,11 +42,14 @@ internal sealed class LogSearchStartHandler
 
             await _resultStore.Insert(id, cancellationToken);
 
+            // TODO: should we add retry
             var result = await _relay.PostToRemote(command, cancellationToken);
+
+            // TODO: should we update the result store, in-flight or something?
 
             _logger.ZLogInformation($"[{command.Id}] Posting successful {result.PollId.Value}");
 
-            return new LogSearchStartResult.Success(id);
+            return new LogSearchStartResult.Success(result.PollId.Value);
         }
         catch (Exception ex)
         {
