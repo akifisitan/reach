@@ -1,11 +1,14 @@
 {
   "Logging": {
     "LogLevel": {
-      "Default": "Information"
+      "Default": "Debug"
     }
   },
   "AppOptions": {
     "DebugMode": false
+  },
+  "ReachLoggingOptions": {
+    "OpenLogFileOnStart": false
   },
   "Chaos": {
     "Enabled": false,

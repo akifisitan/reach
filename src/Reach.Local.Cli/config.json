@@ -6,5 +6,8 @@
   },
   "AppOptions": {
     "DebugMode": false
+  },
+  "ReachLoggingOptions": {
+    "OpenLogFileOnStart": false
   }
 }
