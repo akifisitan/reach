@@ -1,7 +1,7 @@
 using PolyType;
 using StreamJsonRpc;
 
-namespace Reach.Local.Shared;
+namespace Reach.Local.Contracts;
 
 public sealed class LocalRpcShared
 {
