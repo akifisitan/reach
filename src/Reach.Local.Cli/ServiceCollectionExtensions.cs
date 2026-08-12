@@ -16,7 +16,7 @@ internal static class ServiceCollectionExtensions
     {
         services.AddLocalShared(configuration, compositionPaths.AppDataBasePath);
 
-        services.AddAppLogging(paths);
+        services.AddAppLogging(configuration, paths);
 
         services.AddAppOptions(configuration);
 
@@ -54,14 +54,14 @@ internal static class ServiceCollectionExtensions
 
     private static IServiceCollection AddAppLogging(
         this IServiceCollection services,
-        ReachAppPaths paths,
-        LogLevel minimumLogLevel = LogLevel.Debug
+        IConfiguration configuration,
+        ReachAppPaths paths
     )
     {
         services.AddLogging(x =>
         {
             x.ClearProviders()
-                .SetMinimumLevel(minimumLogLevel)
+                .AddConfiguration(configuration.GetSection("Logging"))
                 .AddZLoggerConsole(options =>
                 {
                     options.UsePlainTextFormatter(
