@@ -55,17 +55,15 @@ internal sealed class LocalRelayPoller
                         break;
                     }
 
-                    try
+                    if (!await Ack(item, cancellationToken))
                     {
-                        await item.Ack(cancellationToken);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.ZLogError(ex, $"An error occurred while acking item");
-
                         break;
                     }
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -95,6 +93,10 @@ internal sealed class LocalRelayPoller
 
             return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (AlreadyQueuedException)
         {
             _logger.ZLogDebug($"Skipping already queued command {command.Id}");
@@ -103,10 +105,30 @@ internal sealed class LocalRelayPoller
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(
-                ex,
-                $"An error occurred while inserting command {command.Id} to queue"
-            );
+            _logger.ZLogError(ex, $"An error occurred while queueing command {command.Id}");
+
+            return false;
+        }
+    }
+
+    private async Task<bool> Ack(
+        RelayPollItem<RelayCommand> item,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await item.Ack(cancellationToken);
+
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.ZLogError(ex, $"An error occurred while acking item {item.Value.Id}");
 
             return false;
         }

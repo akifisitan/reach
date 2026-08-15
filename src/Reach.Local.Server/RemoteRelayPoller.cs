@@ -50,21 +50,34 @@ internal sealed class RemoteRelayPoller
 
                     _logger.ZLogDebug($"Received result from remote: {result}");
 
-                    await EnqueueResult(result, cancellationToken);
+                    if (!await EnqueueResult(result, cancellationToken))
+                    {
+                        break;
+                    }
 
-                    await item.Ack(cancellationToken);
+                    if (!await Ack(item, cancellationToken))
+                    {
+                        break;
+                    }
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
                 _logger.ZLogWarning(ex, $"An error occurred while polling from remote");
-
-                await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
             }
+
+            await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
         }
     }
 
-    private async Task EnqueueResult(RelayCommandResult result, CancellationToken cancellationToken)
+    private async Task<bool> EnqueueResult(
+        RelayCommandResult result,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -77,19 +90,47 @@ internal sealed class RemoteRelayPoller
             );
 
             _logger.ZLogInformation($"Queued result {result.CommandId} from remote relay");
+
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (AlreadyQueuedException)
         {
             _logger.ZLogDebug($"Skipping already queued result {result.CommandId}");
+
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(
-                ex,
-                $"An error occurred while inserting result {result.CommandId} to queue"
-            );
+            _logger.ZLogError(ex, $"An error occurred while queueing result {result.CommandId}");
 
+            return false;
+        }
+    }
+
+    private async Task<bool> Ack(
+        RelayPollItem<RelayCommandResult> item,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await item.Ack(cancellationToken);
+
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
             throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.ZLogError(ex, $"An error occurred while acking item {item.Value.CommandId}");
+
+            return false;
         }
     }
 }
