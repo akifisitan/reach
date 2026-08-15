@@ -55,7 +55,7 @@ internal sealed class RemoteRelayPoller
                         break;
                     }
 
-                    if (!await Ack(delivery, cancellationToken))
+                    if (!await Commit(delivery, cancellationToken))
                     {
                         break;
                     }
@@ -111,14 +111,14 @@ internal sealed class RemoteRelayPoller
         }
     }
 
-    private async Task<bool> Ack(
+    private async Task<bool> Commit(
         RelayDelivery<RelayCommandResult> delivery,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            await delivery.Ack(cancellationToken);
+            await delivery.Commit(cancellationToken);
 
             return true;
         }
@@ -130,7 +130,7 @@ internal sealed class RemoteRelayPoller
         {
             _logger.ZLogError(
                 ex,
-                $"An error occurred while acking delivery {delivery.Value.CommandId}"
+                $"An error occurred while committing delivery {delivery.Value.CommandId}"
             );
 
             return false;
