@@ -45,11 +45,14 @@ internal sealed class RemoteRelayPoller
                     )
                 )
                 {
-                    var result = enumerator.Current;
+                    var item = enumerator.Current;
+                    var result = item.Value;
 
                     _logger.ZLogDebug($"Received result from remote: {result}");
 
                     await EnqueueResult(result, cancellationToken);
+
+                    await item.Ack(cancellationToken);
                 }
             }
             catch (Exception ex)
@@ -85,6 +88,8 @@ internal sealed class RemoteRelayPoller
                 ex,
                 $"An error occurred while inserting result {result.CommandId} to queue"
             );
+
+            throw;
         }
     }
 }

@@ -29,6 +29,8 @@ public sealed record PollId(string Value);
 
 public sealed record PollingOptions();
 
+public sealed record RelayPollItem<T>(T Value, Func<CancellationToken, Task> Ack);
+
 public interface IRelayPayloadSerializer
 {
     string Serialize<T>(T value);

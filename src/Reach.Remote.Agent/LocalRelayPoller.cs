@@ -45,24 +45,41 @@ internal sealed class LocalRelayPoller
                     )
                 )
                 {
-                    var command = enumerator.Current;
+                    var item = enumerator.Current;
+                    var command = item.Value;
 
                     _logger.ZLogDebug($"Received command from local: {command}");
 
-                    await EnqueueCommand(command, cancellationToken);
+                    if (!await EnqueueCommand(command, cancellationToken))
+                    {
+                        break;
+                    }
+
+                    try
+                    {
+                        await item.Ack(cancellationToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.ZLogError(ex, $"An error occurred while acking item");
+
+                        break;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 _logger.ZLogWarning(ex, $"An error occurred while polling from local");
-
-                await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
             }
+
+            await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
         }
     }
 
-    // TODO: This flow auto-acks even if the command cannot be enqueued. Can we improve that?
-    private async Task EnqueueCommand(RelayCommand command, CancellationToken cancellationToken)
+    private async Task<bool> EnqueueCommand(
+        RelayCommand command,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -75,18 +92,23 @@ internal sealed class LocalRelayPoller
             );
 
             _logger.ZLogInformation($"Queued command {command.Id} from local relay");
+
+            return true;
         }
         catch (AlreadyQueuedException)
         {
             _logger.ZLogDebug($"Skipping already queued command {command.Id}");
+
+            return true;
         }
         catch (Exception ex)
         {
-            // value lost
             _logger.ZLogError(
                 ex,
                 $"An error occurred while inserting command {command.Id} to queue"
             );
+
+            return false;
         }
     }
 }
