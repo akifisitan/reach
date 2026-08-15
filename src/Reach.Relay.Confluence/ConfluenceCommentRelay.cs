@@ -67,7 +67,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         return new();
     }
 
-    public IAsyncEnumerable<RelayPollItem<RelayCommand>> PollFromLocal(
+    public IAsyncEnumerable<RelayDelivery<RelayCommand>> PollFromLocal(
         PollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
@@ -79,7 +79,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         );
     }
 
-    public IAsyncEnumerable<RelayPollItem<RelayCommandResult>> PollFromRemote(
+    public IAsyncEnumerable<RelayDelivery<RelayCommandResult>> PollFromRemote(
         PollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
@@ -91,7 +91,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         );
     }
 
-    private async IAsyncEnumerable<RelayPollItem<TOut>> InnerPoll<TOut>(
+    private async IAsyncEnumerable<RelayDelivery<TOut>> InnerPoll<TOut>(
         long pageId,
         string cursorName,
         [EnumeratorCancellation] CancellationToken cancellationToken

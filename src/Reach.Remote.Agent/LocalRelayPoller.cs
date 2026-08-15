@@ -45,8 +45,8 @@ internal sealed class LocalRelayPoller
                     )
                 )
                 {
-                    var item = enumerator.Current;
-                    var command = item.Value;
+                    var delivery = enumerator.Current;
+                    var command = delivery.Value;
 
                     _logger.ZLogDebug($"Received command from local: {command}");
 
@@ -55,7 +55,7 @@ internal sealed class LocalRelayPoller
                         break;
                     }
 
-                    if (!await Ack(item, cancellationToken))
+                    if (!await Ack(delivery, cancellationToken))
                     {
                         break;
                     }
@@ -112,13 +112,13 @@ internal sealed class LocalRelayPoller
     }
 
     private async Task<bool> Ack(
-        RelayPollItem<RelayCommand> item,
+        RelayDelivery<RelayCommand> delivery,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            await item.Ack(cancellationToken);
+            await delivery.Ack(cancellationToken);
 
             return true;
         }
@@ -128,7 +128,7 @@ internal sealed class LocalRelayPoller
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while acking item {item.Value.Id}");
+            _logger.ZLogError(ex, $"An error occurred while acking delivery {delivery.Value.Id}");
 
             return false;
         }
