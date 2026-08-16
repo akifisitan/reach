@@ -37,6 +37,16 @@ internal sealed class RemoteCommandCoordinator
         CancellationToken cancellationToken
     )
     {
+        var commandType = request.Command.GetType();
+
+        if (!_handlers.TryGetValue(commandType, out var handler))
+        {
+            throw new InvalidOperationException(
+                $"No remote command RPC handler is registered for command type '{commandType.FullName}'. "
+                    + "Register its handler with WithRemoteCommandRpcHandler<THandler>()."
+            );
+        }
+
         try
         {
             await _retryPipeline.ExecuteAsync(
@@ -60,7 +70,7 @@ internal sealed class RemoteCommandCoordinator
         {
             _logger.ZLogError(ex, $"[{request.CorrelationId}] Failed to submit remote command");
 
-            await Compensate(request.Command, ex);
+            await Compensate(handler, request.Command, ex);
 
             return new RemoteCommandSubmissionResult.Failed(
                 request.CorrelationId,
@@ -72,10 +82,12 @@ internal sealed class RemoteCommandCoordinator
         }
     }
 
-    private async Task Compensate(RelayCommand command, Exception submissionException)
+    private async Task Compensate(
+        IRemoteCommandRpcHandler handler,
+        RelayCommand command,
+        Exception submissionException
+    )
     {
-        var handler = _handlers[command.GetType()];
-
         try
         {
             await handler.HandleSubmissionFailure(

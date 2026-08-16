@@ -96,15 +96,19 @@ public sealed class ModuleFeatureBuilder
         where THandler : class, IHandler<RelayCommandResult, Unit> =>
         WithHandler<THandler, RelayCommandResult, Unit>();
 
-    public ModuleFeatureBuilder WithRemoteCommandSubmissionFailureHandler<
+    public ModuleFeatureBuilder WithRemoteCommandRpcHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
-        where THandler : class, IRemoteCommandSubmissionFailureHandler
+        where THandler : class, IHandler<RpcPayload, RpcResult>, IRemoteCommandRpcHandler
     {
         _services.AddSingleton<THandler>();
-        _services.AddSingleton<IRemoteCommandSubmissionFailureHandler>(serviceProvider =>
+        _services.AddSingleton<IHandler<RpcPayload, RpcResult>>(serviceProvider =>
             serviceProvider.GetRequiredService<THandler>()
         );
+        _services.AddSingleton<IRemoteCommandRpcHandler>(serviceProvider =>
+            serviceProvider.GetRequiredService<THandler>()
+        );
+        _services.AddSingleton(HandlerDescriptor.Create<THandler, RpcPayload, RpcResult>());
 
         return this;
     }

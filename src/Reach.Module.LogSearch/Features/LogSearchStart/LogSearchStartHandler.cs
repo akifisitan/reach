@@ -2,7 +2,8 @@ using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.LogSearch.Features.LogSearchStart;
 
-internal sealed class LogSearchStartHandler : RemoteCommandRpcHandler<LogSearchStartPayload>
+internal sealed class LogSearchStartHandler
+    : RemoteCommandRpcHandler<LogSearchStartPayload, SearchFileCommand>
 {
     private readonly ILogger<LogSearchStartHandler> _logger;
     private readonly IResultStore<SearchFileCommandResult> _resultStore;
@@ -16,7 +17,7 @@ internal sealed class LogSearchStartHandler : RemoteCommandRpcHandler<LogSearchS
         _resultStore = resultStore;
     }
 
-    protected override async Task<RemoteCommandRequest> Handle(
+    protected override async Task<SearchFileCommand> PrepareCommand(
         LogSearchStartPayload payload,
         CancellationToken cancellationToken
     )
@@ -35,6 +36,15 @@ internal sealed class LogSearchStartHandler : RemoteCommandRpcHandler<LogSearchS
 
         await _resultStore.Insert(id, cancellationToken);
 
-        return new RemoteCommandRequest(command);
+        return command;
+    }
+
+    protected override async Task HandleSubmissionFailure(
+        SearchFileCommand command,
+        Exception exception,
+        CancellationToken cancellationToken
+    )
+    {
+        await _resultStore.TrySetAsFailed(command.Id, exception.Message, cancellationToken);
     }
 }

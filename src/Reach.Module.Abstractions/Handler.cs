@@ -63,17 +63,3 @@ public abstract class RelayCommandHandler<TPayload, TResult>
 public abstract class RelayCommandResultHandler<TPayload>
     : Handler<TPayload, Unit, RelayCommandResult, Unit>
     where TPayload : RelayCommandResult;
-
-public abstract class CliCommandHandler<TPayload, TResult>
-    : Handler<TPayload, TResult, CliCommandPayload, CliCommandResult>
-    where TPayload : CliCommandPayload
-    where TResult : CliCommandResult;
-
-public abstract class RpcHandler<TPayload, TResult>
-    : Handler<TPayload, TResult, RpcPayload, RpcResult>
-    where TPayload : RpcPayload
-    where TResult : RpcResult;
-
-public abstract class RemoteCommandRpcHandler<TPayload>
-    : Handler<TPayload, RemoteCommandRequest, RpcPayload, RpcResult>
-    where TPayload : RpcPayload;

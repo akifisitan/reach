@@ -2,7 +2,7 @@ using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.Example.Features.Echo;
 
-internal sealed class EchoRpcHandler : RemoteCommandRpcHandler<EchoPayload>
+internal sealed class EchoRpcHandler : RemoteCommandRpcHandler<EchoPayload, EchoCommand>
 {
     private readonly ILogger<EchoRpcHandler> _logger;
     private readonly IResultStore<EchoCommandResult> _resultStore;
@@ -16,7 +16,7 @@ internal sealed class EchoRpcHandler : RemoteCommandRpcHandler<EchoPayload>
         _resultStore = resultStore;
     }
 
-    protected override async Task<RemoteCommandRequest> Handle(
+    protected override async Task<EchoCommand> PrepareCommand(
         EchoPayload payload,
         CancellationToken cancellationToken
     )
@@ -29,6 +29,15 @@ internal sealed class EchoRpcHandler : RemoteCommandRpcHandler<EchoPayload>
 
         await _resultStore.Insert(id, cancellationToken);
 
-        return new RemoteCommandRequest(command);
+        return command;
+    }
+
+    protected override async Task HandleSubmissionFailure(
+        EchoCommand command,
+        Exception exception,
+        CancellationToken cancellationToken
+    )
+    {
+        await _resultStore.TrySetAsFailed(command.Id, exception.Message, cancellationToken);
     }
 }
