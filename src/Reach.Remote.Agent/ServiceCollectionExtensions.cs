@@ -4,6 +4,7 @@ using Reach.Hosting;
 using Reach.Infra.CommandResultOutbox;
 using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
+using Reach.Options;
 using Reach.Relay;
 
 namespace Reach.Remote.Agent;
@@ -113,6 +114,7 @@ internal static class ServiceCollectionExtensions
         services
             .AddOptions<ChaosOptions>()
             .Bind(configuration.GetSection(ChaosOptions.SectionName));
+        services.AddOptionsValidator<ChaosOptions, ChaosOptionsValidator>();
 
         services
             .AddOptions<ExecutorOptions>()
@@ -122,6 +124,7 @@ internal static class ServiceCollectionExtensions
                 x.RetryConsumerCount = 1;
                 x.PosterCount = 1;
             });
+        services.AddOptionsValidator<ExecutorOptions, ExecutorOptionsValidator>();
 
         services
             .AddOptions<SqliteCommandResultOutboxOptions>()
@@ -129,8 +132,16 @@ internal static class ServiceCollectionExtensions
             {
                 x.TableName = "command_result_outbox";
             });
+        services.AddOptionsValidator<
+            SqliteCommandResultOutboxOptions,
+            SqliteCommandResultOutboxOptionsValidator
+        >();
 
         services.AddOptions<CommandResultOutboxOptions>();
+        services.AddOptionsValidator<
+            CommandResultOutboxOptions,
+            CommandResultOutboxOptionsValidator
+        >();
 
         services
             .AddOptions<DbConnectionFactoryOptions>()

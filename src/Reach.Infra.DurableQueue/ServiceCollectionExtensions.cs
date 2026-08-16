@@ -1,4 +1,5 @@
 using Reach.Infra.Persistence;
+using Reach.Options;
 
 namespace Reach.Infra.DurableQueue;
 
@@ -22,6 +23,7 @@ public static class ServiceCollectionExtensions
         );
         services.AddSingleton<IDurableQueueRepository, DurableQueueRepository>();
         services.AddOptions<DurableQueueOptions>().Configure(configure);
+        services.AddOptionsValidator<DurableQueueOptions, DurableQueueOptionsValidator>();
 
         services.AddSingleton(sp => new DurableQueue<T>(
             sp.GetRequiredService<IDurableQueueDataSerializer>(),

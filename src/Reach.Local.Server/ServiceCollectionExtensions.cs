@@ -3,6 +3,7 @@ using Polly.Retry;
 using Reach.Hosting;
 using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
+using Reach.Options;
 using Reach.Relay;
 
 namespace Reach.Local.Server;
@@ -45,6 +46,7 @@ internal static class ServiceCollectionExtensions
                 x.QueueProcessorCount = 1;
                 x.RetryQueueProcessorCount = 1;
             });
+        services.AddOptionsValidator<ServerExecutorOptions, ServerExecutorOptionsValidator>();
 
         services.AddHostedService<LocalServerHostedService>();
 
@@ -122,6 +124,7 @@ internal static class ServiceCollectionExtensions
         services
             .AddOptions<ChaosOptions>()
             .Bind(configuration.GetSection(ChaosOptions.SectionName));
+        services.AddOptionsValidator<ChaosOptions, ChaosOptionsValidator>();
 
         services
             .AddOptions<DbConnectionFactoryOptions>()

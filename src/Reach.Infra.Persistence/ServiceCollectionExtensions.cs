@@ -1,3 +1,4 @@
+using Reach.Options;
 using Reach.Relay;
 
 namespace Reach.Infra.Persistence;
@@ -21,6 +22,14 @@ public static class ServiceCollectionExtensions
             {
                 x.TableName = "relay_cursor_settings";
             });
+        services.AddOptionsValidator<
+            RelayCursorRepositoryOptions,
+            RelayCursorRepositoryOptionsValidator
+        >();
+        services.AddOptionsValidator<
+            DbConnectionFactoryOptions,
+            DbConnectionFactoryOptionsValidator
+        >();
 
         return services;
     }
