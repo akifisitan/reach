@@ -12,6 +12,7 @@ internal static class LogSearchStartFeatureRegistration
                 .WithRpcHandler<LogSearchStartHandler>()
                 .WithRelayCommandHandler<SearchFileCommandHandler>()
                 .WithRelayCommandResultHandler<SearchFileCommandResultHandler>()
+                .WithRemoteCommandSubmissionFailureHandler<SearchFileSubmissionFailureHandler>()
         );
 
         return services;

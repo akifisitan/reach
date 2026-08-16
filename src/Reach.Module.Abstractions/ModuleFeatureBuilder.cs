@@ -96,6 +96,19 @@ public sealed class ModuleFeatureBuilder
         where THandler : class, IHandler<RelayCommandResult, Unit> =>
         WithHandler<THandler, RelayCommandResult, Unit>();
 
+    public ModuleFeatureBuilder WithRemoteCommandSubmissionFailureHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >()
+        where THandler : class, IRemoteCommandSubmissionFailureHandler
+    {
+        _services.AddSingleton<THandler>();
+        _services.AddSingleton<IRemoteCommandSubmissionFailureHandler>(serviceProvider =>
+            serviceProvider.GetRequiredService<THandler>()
+        );
+
+        return this;
+    }
+
     /// <summary>
     /// Registers a handler for the given base payload/result pair
     /// (e.g. <see cref="RpcPayload" />/<see cref="RpcResult" />).

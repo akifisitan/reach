@@ -2,7 +2,6 @@ using Polly;
 using Polly.Registry;
 using Reach.Hosting;
 using Reach.Module;
-using Reach.Relay;
 
 namespace Reach.Local.Server;
 
@@ -11,22 +10,19 @@ internal sealed class RpcTarget
     private readonly IHandlerDispatcher<RpcPayload, RpcResult> _handler;
     private readonly IRpcPayloadSerializer _payloadSerializer;
     private readonly ResiliencePipeline _chaosPipeline;
-    private readonly ILogger<RpcTarget> _logger;
-    private readonly ILocalRelay _relay;
+    private readonly RemoteCommandCoordinator _remoteCommandCoordinator;
 
     public RpcTarget(
         IHandlerDispatcher<RpcPayload, RpcResult> handler,
         IRpcPayloadSerializer payloadSerializer,
         ResiliencePipelineProvider<string> resiliencePipelineProvider,
-        ILogger<RpcTarget> logger,
-        ILocalRelay relay
+        RemoteCommandCoordinator remoteCommandCoordinator
     )
     {
         _handler = handler;
         _payloadSerializer = payloadSerializer;
         _chaosPipeline = resiliencePipelineProvider.GetPipeline(ChaosPolicyNames.RpcTransport);
-        _logger = logger;
-        _relay = relay;
+        _remoteCommandCoordinator = remoteCommandCoordinator;
     }
 
     public async Task<string> Invoke(string payload, CancellationToken cancellationToken)
@@ -38,28 +34,12 @@ internal sealed class RpcTarget
             cancellationToken
         );
 
-        if (result is not IRemoteInvocable invocable)
+        if (result is RemoteCommandRequest request)
         {
-            return _payloadSerializer.Serialize(result);
+            result = await _remoteCommandCoordinator.Submit(request, cancellationToken);
         }
 
-        RpcResult rpcResult;
-
-        try
-        {
-            var postResult = await _chaosPipeline.ExecuteAsync(
-                async ct => await _relay.PostToRemote(invocable.Command, cancellationToken),
-                cancellationToken
-            );
-
-            rpcResult = invocable.SuccessFactory(postResult);
-        }
-        catch (Exception ex)
-        {
-            rpcResult = invocable.ErrorFactory(ex);
-        }
-
-        return _payloadSerializer.Serialize(rpcResult);
+        return _payloadSerializer.Serialize(result);
     }
 
     public bool HealthCheck() => true;

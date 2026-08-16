@@ -73,3 +73,7 @@ public abstract class RpcHandler<TPayload, TResult>
     : Handler<TPayload, TResult, RpcPayload, RpcResult>
     where TPayload : RpcPayload
     where TResult : RpcResult;
+
+public abstract class RemoteCommandRpcHandler<TPayload>
+    : Handler<TPayload, RemoteCommandRequest, RpcPayload, RpcResult>
+    where TPayload : RpcPayload;

@@ -14,6 +14,7 @@ internal static class EchoFeatureRegistration
                 .WithRpcHandler<EchoPollHandler>()
                 .WithRelayCommandHandler<EchoCommandHandler>()
                 .WithRelayCommandResultHandler<EchoCommandResultHandler>()
+                .WithRemoteCommandSubmissionFailureHandler<EchoSubmissionFailureHandler>()
         );
 
         return services;
