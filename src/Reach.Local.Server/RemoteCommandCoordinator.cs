@@ -14,21 +14,16 @@ internal sealed class RemoteCommandCoordinator
     private readonly ILogger<RemoteCommandCoordinator> _logger;
     private readonly ILocalRelay _relay;
 
-    private static readonly TimeSpan _compensationTimeout = TimeSpan.FromSeconds(5);
-
-    private readonly FrozenDictionary<
-        Type,
-        IRemoteCommandSubmissionFailureHandler
-    > _failureHandlers;
+    private readonly FrozenDictionary<Type, IRemoteCommandRpcHandler> _handlers;
 
     public RemoteCommandCoordinator(
-        IEnumerable<IRemoteCommandSubmissionFailureHandler> failureHandlers,
+        IEnumerable<IRemoteCommandRpcHandler> handlers,
         ResiliencePipelineProvider<string> resiliencePipelineProvider,
         ILogger<RemoteCommandCoordinator> logger,
         ILocalRelay relay
     )
     {
-        _failureHandlers = failureHandlers.ToFrozenDictionary(x => x.CommandType);
+        _handlers = handlers.ToFrozenDictionary(x => x.CommandType);
         _relayPostChaosPipeline = resiliencePipelineProvider.GetPipeline(
             ChaosPolicyNames.RelayPost
         );
@@ -79,16 +74,15 @@ internal sealed class RemoteCommandCoordinator
 
     private async Task Compensate(RelayCommand command, Exception submissionException)
     {
-        if (!_failureHandlers.TryGetValue(command.GetType(), out var failureHandler))
-        {
-            return;
-        }
-
-        using var timeout = new CancellationTokenSource(_compensationTimeout);
+        var handler = _handlers[command.GetType()];
 
         try
         {
-            await failureHandler.Handle(command, submissionException, timeout.Token);
+            await handler.HandleSubmissionFailure(
+                command,
+                submissionException,
+                CancellationToken.None
+            );
         }
         catch (Exception ex)
         {
