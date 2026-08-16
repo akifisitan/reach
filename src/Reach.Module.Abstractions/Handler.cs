@@ -31,7 +31,7 @@ public sealed class HandlerDispatcher<TBasePayload, TBaseResult>
         if (!_handlers.TryGetValue(payload.GetType(), out var handler))
         {
             throw new NotSupportedException(
-                $"No {nameof(IHandler<,>)} registered for payload type '{payload.GetType().FullName}'"
+                $"No {nameof(IHandler<,>)} registered for payload type '{payload.GetType().FullName ?? payload.GetType().Name}'"
             );
         }
 
