@@ -35,18 +35,14 @@ internal sealed class EchoRpcHandler : RpcHandler<EchoPayload, EchoResult>
 
             await _resultStore.Insert(id, cancellationToken);
 
-            var result = await _relay.PostToRemote(command, cancellationToken);
+            //var result = await _relay.PostToRemote(command, cancellationToken);
 
-            _logger.ZLogInformation($"[{id}] Posting successful {result.PollId.Value}");
+            //_logger.ZLogInformation($"[{id}] Posting successful {result.PollId.Value}");
 
-            return new EchoResult.Success(result.PollId.Value);
-        }
-        catch (ResultAlreadyExistsException ex)
-        {
-            _logger.ZLogError(ex, $"[{id}] Echo already exists");
-
-            return new EchoResult.Error(
-                $"An echo with correlation id '{id}' already exists. Check its status."
+            return new EchoResult.Invoke(
+                command,
+                r => new EchoResult.Success(r.PollId.Value),
+                ex => new EchoResult.Error(ex.Message)
             );
         }
         catch (Exception ex)

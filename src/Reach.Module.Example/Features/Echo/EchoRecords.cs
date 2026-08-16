@@ -10,6 +10,17 @@ internal sealed record EchoPayload(string Message) : RpcPayload;
 
 internal abstract record EchoResult : RpcResult
 {
+    public sealed record Invoke(
+        EchoCommand EchoCommand,
+        Func<PostToRemoteResult, Success> SuccessFac,
+        Func<Exception, Error> ErrorFac
+    ) : EchoResult, IRemoteInvocable
+    {
+        public RelayCommand Command => EchoCommand;
+        public Func<PostToRemoteResult, RpcResult> SuccessFactory => SuccessFac;
+        public Func<Exception, RpcResult> ErrorFactory => ErrorFac;
+    }
+
     public sealed record Success(string CorrelationId) : EchoResult;
 
     public sealed record Error(string Message) : EchoResult;
