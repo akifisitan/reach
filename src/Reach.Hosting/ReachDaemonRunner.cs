@@ -91,7 +91,7 @@ public static class ReachDaemonRunner
                 return 1;
             }
         }
-        catch (OptionsValidationException ex)
+        catch (AggregateOptionsValidationException ex)
         {
             logger.ZLogError($"Configuration error: {ex.Message}");
 
@@ -117,12 +117,13 @@ public static class ReachDaemonRunner
     {
         var failures = services
             .GetServices<IOptionsValidationTarget>()
-            .SelectMany(x => x.Validate())
+            .Select(x => x.Validate())
+            .OfType<OptionsValidationFailure>()
             .ToList();
 
         if (failures.Count > 0)
         {
-            throw new OptionsValidationException("Configuration", typeof(object), failures);
+            throw new AggregateOptionsValidationException(failures);
         }
     }
 }

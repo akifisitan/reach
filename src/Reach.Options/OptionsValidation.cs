@@ -24,7 +24,34 @@ public sealed class FluentValidationOptions<
 
 public interface IOptionsValidationTarget
 {
-    IEnumerable<string> Validate();
+    OptionsValidationFailure? Validate();
+}
+
+public sealed record OptionsValidationFailure(
+    Type OptionsType,
+    string? OptionsName,
+    IReadOnlyList<string> Failures
+);
+
+public sealed class AggregateOptionsValidationException(
+    IReadOnlyList<OptionsValidationFailure> failures
+) : Exception(CreateMessage(failures))
+{
+    public IReadOnlyList<OptionsValidationFailure> Failures { get; } = failures;
+
+    private static string CreateMessage(IReadOnlyList<OptionsValidationFailure> failures)
+    {
+        var messages = failures.SelectMany(failure =>
+        {
+            var name = string.IsNullOrEmpty(failure.OptionsName)
+                ? failure.OptionsType.Name
+                : $"{failure.OptionsType.Name} ({failure.OptionsName})";
+
+            return failure.Failures.Select(message => $"{name}: {message}");
+        });
+
+        return $"Configuration validation failed:{Environment.NewLine}{string.Join(Environment.NewLine, messages)}";
+    }
 }
 
 public sealed class OptionsValidationTarget<
@@ -32,17 +59,21 @@ public sealed class OptionsValidationTarget<
 >(IOptions<T> options) : IOptionsValidationTarget
     where T : class
 {
-    public IEnumerable<string> Validate()
+    public OptionsValidationFailure? Validate()
     {
         try
         {
             _ = options.Value;
 
-            return [];
+            return null;
         }
         catch (OptionsValidationException ex)
         {
-            return ex.Failures;
+            return new OptionsValidationFailure(
+                ex.OptionsType,
+                ex.OptionsName,
+                ex.Failures.ToList()
+            );
         }
     }
 }
