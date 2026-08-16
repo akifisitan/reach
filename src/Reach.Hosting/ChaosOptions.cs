@@ -22,19 +22,6 @@ public sealed class ChaosOptions
     public ChaosPollOptions RelayPoll { get; set; } = new();
 }
 
-public class ChaosPointOptions
-{
-    public bool Enabled { get; set; }
-    public double InjectionRate { get; set; }
-}
-
-public sealed class ChaosPollOptions : ChaosPointOptions
-{
-    public bool LatencyEnabled { get; set; }
-    public double LatencyRate { get; set; }
-    public TimeSpan Latency { get; set; } = TimeSpan.FromSeconds(2);
-}
-
 public sealed class ChaosOptionsValidator : AbstractValidator<ChaosOptions>
 {
     public ChaosOptionsValidator()
@@ -47,12 +34,25 @@ public sealed class ChaosOptionsValidator : AbstractValidator<ChaosOptions>
     }
 }
 
+public class ChaosPointOptions
+{
+    public bool Enabled { get; set; }
+    public double InjectionRate { get; set; }
+}
+
 public class ChaosPointOptionsValidator : AbstractValidator<ChaosPointOptions>
 {
     public ChaosPointOptionsValidator()
     {
         RuleFor(x => x.InjectionRate).InclusiveBetween(0, 1);
     }
+}
+
+public sealed class ChaosPollOptions : ChaosPointOptions
+{
+    public bool LatencyEnabled { get; set; }
+    public double LatencyRate { get; set; }
+    public TimeSpan Latency { get; set; } = TimeSpan.FromSeconds(2);
 }
 
 public sealed class ChaosPollOptionsValidator : AbstractValidator<ChaosPollOptions>

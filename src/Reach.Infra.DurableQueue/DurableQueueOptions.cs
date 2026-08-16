@@ -4,7 +4,7 @@ namespace Reach.Infra.DurableQueue;
 
 public sealed record DurableQueueOptions
 {
-    public int MaxTryCount { get; set; } = 4;
+    public int MaxTryCount { get; set; }
     public required string TableName { get; set; }
 }
 

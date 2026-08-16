@@ -12,11 +12,6 @@ public sealed record CommandResultOutboxOptions
     public TimeSpan RetryMaxDelay { get; set; } = TimeSpan.FromMinutes(5);
 }
 
-public sealed record SqliteCommandResultOutboxOptions
-{
-    public required string TableName { get; set; }
-}
-
 public sealed class CommandResultOutboxOptionsValidator
     : AbstractValidator<CommandResultOutboxOptions>
 {
@@ -28,6 +23,11 @@ public sealed class CommandResultOutboxOptionsValidator
             .GreaterThan(TimeSpan.Zero)
             .GreaterThanOrEqualTo(x => x.RetryBaseDelay);
     }
+}
+
+public sealed record SqliteCommandResultOutboxOptions
+{
+    public required string TableName { get; set; }
 }
 
 public sealed class SqliteCommandResultOutboxOptionsValidator
