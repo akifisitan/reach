@@ -36,8 +36,8 @@ public static class ServiceCollectionExtensions
 
         services
             .AddOptions<ConfluenceOptions>()
-            .Bind(configuration.GetSection(ConfluenceOptions.SectionName));
-        services.AddOptionsValidator<ConfluenceOptions, ConfluenceOptionsValidator>();
+            .Bind(configuration.GetSection(ConfluenceOptions.SectionName))
+            .WithValidator<ConfluenceOptions, ConfluenceOptionsValidator>();
 
         return services;
     }

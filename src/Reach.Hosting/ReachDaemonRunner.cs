@@ -117,7 +117,7 @@ public static class ReachDaemonRunner
     {
         var failures = services
             .GetServices<IOptionsValidationTarget>()
-            .SelectMany(x => x.Validate(services))
+            .SelectMany(x => x.Validate())
             .ToList();
 
         if (failures.Count > 0)

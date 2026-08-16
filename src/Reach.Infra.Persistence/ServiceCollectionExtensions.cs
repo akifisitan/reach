@@ -21,15 +21,11 @@ public static class ServiceCollectionExtensions
             .Configure(x =>
             {
                 x.TableName = "relay_cursor_settings";
-            });
-        services.AddOptionsValidator<
-            RelayCursorRepositoryOptions,
-            RelayCursorRepositoryOptionsValidator
-        >();
-        services.AddOptionsValidator<
-            DbConnectionFactoryOptions,
-            DbConnectionFactoryOptionsValidator
-        >();
+            })
+            .WithValidator<RelayCursorRepositoryOptions, RelayCursorRepositoryOptionsValidator>();
+        services
+            .AddOptions<DbConnectionFactoryOptions>()
+            .WithValidator<DbConnectionFactoryOptions, DbConnectionFactoryOptionsValidator>();
 
         return services;
     }

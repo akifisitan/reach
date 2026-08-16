@@ -45,8 +45,8 @@ internal static class ServiceCollectionExtensions
             {
                 x.QueueProcessorCount = 1;
                 x.RetryQueueProcessorCount = 1;
-            });
-        services.AddOptionsValidator<ServerExecutorOptions, ServerExecutorOptionsValidator>();
+            })
+            .WithValidator<ServerExecutorOptions, ServerExecutorOptionsValidator>();
 
         services.AddHostedService<LocalServerHostedService>();
 
@@ -123,8 +123,8 @@ internal static class ServiceCollectionExtensions
 
         services
             .AddOptions<ChaosOptions>()
-            .Bind(configuration.GetSection(ChaosOptions.SectionName));
-        services.AddOptionsValidator<ChaosOptions, ChaosOptionsValidator>();
+            .Bind(configuration.GetSection(ChaosOptions.SectionName))
+            .WithValidator<ChaosOptions, ChaosOptionsValidator>();
 
         services
             .AddOptions<DbConnectionFactoryOptions>()

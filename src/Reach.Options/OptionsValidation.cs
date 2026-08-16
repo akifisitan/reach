@@ -24,19 +24,19 @@ public sealed class FluentValidationOptions<
 
 public interface IOptionsValidationTarget
 {
-    IEnumerable<string> Validate(IServiceProvider services);
+    IEnumerable<string> Validate();
 }
 
 public sealed class OptionsValidationTarget<
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T
-> : IOptionsValidationTarget
+>(IOptions<T> options) : IOptionsValidationTarget
     where T : class
 {
-    public IEnumerable<string> Validate(IServiceProvider services)
+    public IEnumerable<string> Validate()
     {
         try
         {
-            _ = services.GetRequiredService<IOptions<T>>().Value;
+            _ = options.Value;
 
             return [];
         }
@@ -49,18 +49,19 @@ public sealed class OptionsValidationTarget<
 
 public static class OptionsValidationServiceCollectionExtensions
 {
-    public static IServiceCollection AddOptionsValidator<
+    public static OptionsBuilder<T> WithValidator<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
             T,
         TValidator
-    >(this IServiceCollection services)
+    >(this OptionsBuilder<T> builder)
         where T : class
         where TValidator : class, IValidator<T>, new()
     {
+        var services = builder.Services;
         services.AddSingleton<IValidator<T>>(new TValidator());
         services.AddSingleton<IValidateOptions<T>, FluentValidationOptions<T>>();
         services.AddSingleton<IOptionsValidationTarget, OptionsValidationTarget<T>>();
 
-        return services;
+        return builder;
     }
 }

@@ -113,8 +113,8 @@ internal static class ServiceCollectionExtensions
 
         services
             .AddOptions<ChaosOptions>()
-            .Bind(configuration.GetSection(ChaosOptions.SectionName));
-        services.AddOptionsValidator<ChaosOptions, ChaosOptionsValidator>();
+            .Bind(configuration.GetSection(ChaosOptions.SectionName))
+            .WithValidator<ChaosOptions, ChaosOptionsValidator>();
 
         services
             .AddOptions<ExecutorOptions>()
@@ -123,25 +123,23 @@ internal static class ServiceCollectionExtensions
                 x.ProcessorCount = 1;
                 x.RetryConsumerCount = 1;
                 x.PosterCount = 1;
-            });
-        services.AddOptionsValidator<ExecutorOptions, ExecutorOptionsValidator>();
+            })
+            .WithValidator<ExecutorOptions, ExecutorOptionsValidator>();
 
         services
             .AddOptions<SqliteCommandResultOutboxOptions>()
             .Configure(x =>
             {
                 x.TableName = "command_result_outbox";
-            });
-        services.AddOptionsValidator<
-            SqliteCommandResultOutboxOptions,
-            SqliteCommandResultOutboxOptionsValidator
-        >();
+            })
+            .WithValidator<
+                SqliteCommandResultOutboxOptions,
+                SqliteCommandResultOutboxOptionsValidator
+            >();
 
-        services.AddOptions<CommandResultOutboxOptions>();
-        services.AddOptionsValidator<
-            CommandResultOutboxOptions,
-            CommandResultOutboxOptionsValidator
-        >();
+        services
+            .AddOptions<CommandResultOutboxOptions>()
+            .WithValidator<CommandResultOutboxOptions, CommandResultOutboxOptionsValidator>();
 
         services
             .AddOptions<DbConnectionFactoryOptions>()

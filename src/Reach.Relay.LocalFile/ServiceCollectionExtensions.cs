@@ -34,8 +34,8 @@ public static class ServiceCollectionExtensions
 
                 File.AppendAllText(x.LocalToRemoteFilePath, string.Empty);
                 File.AppendAllText(x.RemoteToLocalFilePath, string.Empty);
-            });
-        services.AddOptionsValidator<LocalFileRelayOptions, LocalFileOptionsValidator>();
+            })
+            .WithValidator<LocalFileRelayOptions, LocalFileOptionsValidator>();
 
         return services;
     }
