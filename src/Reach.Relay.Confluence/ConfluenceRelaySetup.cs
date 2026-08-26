@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Reach.Infra.ConsolePrompt;
+using Reach.Cli;
 using Reach.Infra.Credentials;
 using Reach.Infra.JsonConfig;
 
@@ -66,7 +66,7 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
     public async Task<int> Run(string basePath, CancellationToken cancellationToken)
     {
-        //Console.WriteLine($"Confluence URL (set at build time): {BaseUrl}");
+        //_consoleWriter.WriteLine($"Confluence URL (set at build time): {BaseUrl}");
         _consoleWriter.WriteLine();
 
         _consoleWriter.WriteLine(
