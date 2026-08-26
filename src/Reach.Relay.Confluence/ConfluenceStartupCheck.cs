@@ -25,9 +25,9 @@ public sealed class ConfluenceStartupCheck : IStartupCheck
 
     public async Task Check(CancellationToken cancellationToken)
     {
-        if (!_configurationStore.TryLoad(out var error))
+        if (!_configurationStore.TryLoad(out var errorMessage))
         {
-            throw new RelayConfigurationException(error);
+            throw new RelayConfigurationException(errorMessage);
         }
 
         var options = _configurationStore.Current;

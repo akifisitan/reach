@@ -52,6 +52,8 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             options = options with
             {
                 BaseUrl = PromptBaseUrl(options.BaseUrl),
@@ -141,32 +143,24 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
     private ConfluenceOptions? LoadExistingOptions()
     {
-        if (_configurationStore.TryLoad(out var error))
+        if (_configurationStore.TryLoad(out var errorMessage))
         {
             return _configurationStore.Current;
         }
 
         if (!File.Exists(_configurationStore.FilePath))
         {
-            return CreateDefaultOptions();
+            return ConfluenceOptions.Empty;
         }
 
         _consoleWriter.WriteLine(
-            $"Confluence configuration at '{_configurationStore.FilePath}' is invalid:{Environment.NewLine}{error}"
+            $"Confluence configuration at '{_configurationStore.FilePath}' is invalid:{Environment.NewLine}{errorMessage}"
         );
 
         return IsConfirmed("Overwrite the invalid configuration? Type 'yes' to continue")
-            ? CreateDefaultOptions()
+            ? ConfluenceOptions.Empty
             : null;
     }
-
-    private static ConfluenceOptions CreateDefaultOptions() =>
-        new()
-        {
-            BaseUrl = string.Empty,
-            LocalToRemotePageId = 0,
-            RemoteToLocalPageId = 0,
-        };
 
     private string? LoadExistingCredential()
     {

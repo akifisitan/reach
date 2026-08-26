@@ -6,7 +6,6 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddLocalFileRelay(
         this IServiceCollection services,
-        IConfiguration configuration,
         string basePath
     )
     {
