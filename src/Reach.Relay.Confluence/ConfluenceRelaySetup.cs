@@ -35,74 +35,36 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
     public string Name => "confluence";
 
-    public bool IsComplete(string appDataBasePath)
+    public async Task<int> Run(CancellationToken cancellationToken)
     {
-        if (!_configurationStore.TryLoad(out _))
-        {
-            return false;
-        }
-
-        try
-        {
-            return !string.IsNullOrWhiteSpace(_credentialStore.Load());
-        }
-        catch (Exception ex)
-            when (ex
-                    is CryptographicException
-                        or IOException
-                        or InvalidOperationException
-                        or UnauthorizedAccessException
-            )
-        {
-            return false;
-        }
-    }
-
-    public async Task<int> Run(string basePath, CancellationToken cancellationToken)
-    {
-        var (result, options) = LoadExistingOptions();
+        var options = LoadExistingOptions();
         var personalAccessToken = LoadExistingCredential();
 
-        if (result == LoadExistingOptionsResult.Invalid)
+        if (options is null)
         {
             return 1;
         }
 
         _consoleWriter.WriteLine();
         _consoleWriter.WriteLine(
-            "Create two Confluence pages first: one for commands (local -> remote), one for results (remote -> local)."
+            "Create two Confluence pages: one for commands (local -> remote), one for results (remote -> local)."
         );
 
         while (true)
         {
-            options =
-                result == LoadExistingOptionsResult.Override
-                    ? new()
-                    {
-                        BaseUrl = PromptBaseUrl(options.BaseUrl),
-                        LocalToRemotePageId = PromptPageId(
-                            "Commands (local -> remote) page ID",
-                            options.LocalToRemotePageId
-                        ),
-                        RemoteToLocalPageId = PromptDistinctPageId(
-                            "Results (remote -> local) page ID",
-                            options.RemoteToLocalPageId,
-                            options.LocalToRemotePageId
-                        ),
-                    }
-                    : options with
-                    {
-                        BaseUrl = PromptBaseUrl(options.BaseUrl),
-                        LocalToRemotePageId = PromptPageId(
-                            "Commands (local -> remote) page ID",
-                            options.LocalToRemotePageId
-                        ),
-                        RemoteToLocalPageId = PromptDistinctPageId(
-                            "Results (remote -> local) page ID",
-                            options.RemoteToLocalPageId,
-                            options.LocalToRemotePageId
-                        ),
-                    };
+            options = options with
+            {
+                BaseUrl = PromptBaseUrl(options.BaseUrl),
+                LocalToRemotePageId = PromptPageId(
+                    "Commands (local -> remote) page ID",
+                    options.LocalToRemotePageId
+                ),
+                RemoteToLocalPageId = PromptDistinctPageId(
+                    "Results (remote -> local) page ID",
+                    options.RemoteToLocalPageId,
+                    options.LocalToRemotePageId
+                ),
+            };
 
             personalAccessToken = PromptCredential(personalAccessToken);
 
@@ -123,7 +85,6 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // TODO: what is the point in validating here again after it was already validated with confluence?
         var json = _configurationStore.Serialize(options);
 
         _credentialStore.Save(personalAccessToken);
@@ -178,23 +139,16 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
         }
     }
 
-    private enum LoadExistingOptionsResult
-    {
-        Invalid = 0,
-        Success = 1,
-        Override = 2,
-    }
-
-    private (LoadExistingOptionsResult Result, ConfluenceOptions Options) LoadExistingOptions()
+    private ConfluenceOptions? LoadExistingOptions()
     {
         if (_configurationStore.TryLoad(out var error))
         {
-            return (LoadExistingOptionsResult.Success, _configurationStore.Current);
+            return _configurationStore.Current;
         }
 
         if (!File.Exists(_configurationStore.FilePath))
         {
-            return (LoadExistingOptionsResult.Invalid, default!);
+            return CreateDefaultOptions();
         }
 
         _consoleWriter.WriteLine(
@@ -202,9 +156,17 @@ public sealed class ConfluenceRelaySetup : IRelaySetup
         );
 
         return IsConfirmed("Overwrite the invalid configuration? Type 'yes' to continue")
-            ? (LoadExistingOptionsResult.Override, default!)
-            : (LoadExistingOptionsResult.Invalid, default!);
+            ? CreateDefaultOptions()
+            : null;
     }
+
+    private static ConfluenceOptions CreateDefaultOptions() =>
+        new()
+        {
+            BaseUrl = string.Empty,
+            LocalToRemotePageId = 0,
+            RemoteToLocalPageId = 0,
+        };
 
     private string? LoadExistingCredential()
     {

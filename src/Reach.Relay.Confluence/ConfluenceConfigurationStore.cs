@@ -14,7 +14,6 @@ public sealed class ConfluenceConfigurationStore
     public string FilePath { get; }
     public ConfluenceOptions Current
     {
-        // TODO: should we document this instead of eating the null check penalty each time or is it negligible?
         get =>
             field
             ?? throw new InvalidOperationException(

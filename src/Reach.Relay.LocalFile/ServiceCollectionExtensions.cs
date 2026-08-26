@@ -10,6 +10,12 @@ public static class ServiceCollectionExtensions
         string basePath
     )
     {
+        if (services.Any(x => x.ServiceType == typeof(IRelayRegistration)))
+        {
+            throw new InvalidOperationException("A relay has already been registered.");
+        }
+
+        services.AddSingleton<IRelayRegistration>(new RelayRegistration("local-file"));
         services.AddSingleton<LocalFileRelay>();
         services.AddSingleton<ILocalRelay>(sp => sp.GetRequiredService<LocalFileRelay>());
         services.AddSingleton<IRemoteRelay>(sp => sp.GetRequiredService<LocalFileRelay>());
