@@ -25,7 +25,6 @@ dotnet_diagnostic.IDE0008.severity = warning
 csharp_style_var_for_built_in_types = true
 csharp_style_var_when_type_is_apparent = true
 csharp_style_var_elsewhere = true
-
 # Collection initialization can be simplified
 dotnet_diagnostic.IDE0028.severity = silent
 # Use local function instead of lambda
@@ -48,12 +47,10 @@ dotnet_diagnostic.IDE0305.severity = silent
 dotnet_diagnostic.IDE0037.severity = silent
 # Deconstruct variable declaration
 dotnet_diagnostic.IDE0042.severity = silent
-
 # Use file-scoped namespace
 dotnet_diagnostic.IDE0160.severity = error
 dotnet_diagnostic.IDE0161.severity = error
 csharp_style_namespace_declarations = file_scoped:error
-
 # Formatting rule (Disabled as formatting is handled by CSharpier)
 dotnet_diagnostic.IDE0055.severity = none
 
