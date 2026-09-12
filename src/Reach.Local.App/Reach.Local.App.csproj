@@ -13,12 +13,6 @@
     <DebugType>portable</DebugType>
     <Optimize>false</Optimize>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'DebugServer'">
-    <OutputPath>..\Reach.Local.Server\bin\$(Configuration)\</OutputPath>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'DebugCli'">
-    <OutputPath>..\Reach.Local.Cli\bin\$(Configuration)\</OutputPath>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Reach.Local.Cli\Reach.Local.Cli.csproj" />
     <ProjectReference Include="..\Reach.Local.Server\Reach.Local.Server.csproj" />
