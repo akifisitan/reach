@@ -65,6 +65,20 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
             CREATE INDEX IF NOT EXISTS idx_{_tableName}_next_try_time_status ON {_tableName}(next_try_time, status);
             """
         );
+
+        connection.Execute(
+            $"""
+            UPDATE {_tableName}
+            SET status = $RetryStatus, next_try_time = $Now, try_count = MAX(0, try_count - 1)
+            WHERE status = $ProcessingStatus;
+            """,
+            new
+            {
+                RetryStatus = QueueRecordStatus.Error,
+                ProcessingStatus = QueueRecordStatus.Processing,
+                Now = DateTimeOffset.Now.ToIsoString(),
+            }
+        );
     }
 
     public async Task Enqueue(EnqueueRecord item, CancellationToken cancellationToken)

@@ -26,9 +26,3 @@ public interface IRelayPayloadSerializer
     byte[] Serialize<T>(T value);
     T Deserialize<T>(ReadOnlySpan<byte> payload);
 }
-
-public interface IRelayCursorStorage
-{
-    Task Store(string name, RelayCursor cursor, CancellationToken cancellationToken);
-    Task<RelayCursor?> Retrieve(string name, CancellationToken cancellationToken);
-}

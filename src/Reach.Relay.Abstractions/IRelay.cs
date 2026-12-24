@@ -5,7 +5,7 @@ public interface ILocalRelay
     Task<PostToRemoteResult> PostToRemote(RelayCommand value, CancellationToken cancellationToken);
 
     IAsyncEnumerable<RelayDelivery<RelayCommandResult>> PollFromRemote(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     );
 }
@@ -18,7 +18,7 @@ public interface IRemoteRelay
     );
 
     IAsyncEnumerable<RelayDelivery<RelayCommand>> PollFromLocal(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     );
 }

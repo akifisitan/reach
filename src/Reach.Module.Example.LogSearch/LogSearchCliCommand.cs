@@ -6,16 +6,23 @@ namespace Reach.Module.Example.LogSearch;
 
 internal sealed class LogSearchCliCommand : IRootCliCommand
 {
-    public Command Command { get; }
+    private readonly LogSearchStartCliCommand _searchStart;
+    private readonly LogSearchStatusCliCommand _searchStatus;
 
     public LogSearchCliCommand(
         LogSearchStartCliCommand searchStartCliCommand,
         LogSearchStatusCliCommand searchStatusCliCommand
     )
     {
-        Command = new Command("search", "Search files and check search job status");
+        _searchStart = searchStartCliCommand;
+        _searchStatus = searchStatusCliCommand;
+    }
 
-        searchStartCliCommand.AddTo(Command);
-        searchStatusCliCommand.AddTo(Command);
+    public Command CreateCommand(ICliCommandExecutor executor)
+    {
+        var command = new Command("search", "Search files and check search job status");
+        _searchStart.AddTo(command, executor);
+        _searchStatus.AddTo(command, executor);
+        return command;
     }
 }

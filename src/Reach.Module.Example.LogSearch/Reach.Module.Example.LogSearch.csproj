@@ -3,7 +3,7 @@
     <OutputType>Library</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Reach.Module.Example.LogSearch.Tests" />
+    <InternalsVisibleTo Include="Reach.Module.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ZLogger" />

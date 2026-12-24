@@ -1,4 +1,5 @@
 using Reach.Hosting;
+using Reach.Local.Contracts;
 using Reach.Module;
 
 namespace Reach.Local.Cli;
@@ -19,8 +20,9 @@ internal static class ServiceCollectionExtensions
         services.AddAppOptions(configuration);
 
         services.AddSingleton<IRpcClient, LocalPipeRpcClient>();
-        services.AddSingleton<LocalCliExecutor>();
-        services.AddSingleton<RootCliCommand>();
+        services.AddSingleton<ILocalRpcEndpoint>(_ => new LocalRpcEndpoint(
+            ReachAppPaths.SessionRoot
+        ));
 
         return services;
     }

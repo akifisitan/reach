@@ -13,15 +13,18 @@ internal sealed class CommandResultPoster
     private readonly IRemoteRelay _relay;
     private readonly ResiliencePipeline _retryPipeline;
     private readonly ResiliencePipeline _chaosPipeline;
+    private readonly WorkerPollingOptions _polling;
 
     public CommandResultPoster(
         ILogger<CommandResultPoster> logger,
         IRemoteRelay relay,
         CommandResultOutbox commandResultOutbox,
-        ResiliencePipelineProvider<string> resiliencePipelineProvider
+        ResiliencePipelineProvider<string> resiliencePipelineProvider,
+        IOptions<WorkerPollingOptions> polling
     )
     {
         _logger = logger;
+        _polling = polling.Value;
         _relay = relay;
         _commandResultOutbox = commandResultOutbox;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(RetryPolicyNames.Default);
@@ -53,7 +56,7 @@ internal sealed class CommandResultPoster
 
             if (item is null)
             {
-                await Task.Delay(Random.Shared.Next(1500, 1700), cancellationToken);
+                await Task.Delay(_polling.IdleDelay(), cancellationToken);
 
                 return null;
             }
@@ -68,7 +71,7 @@ internal sealed class CommandResultPoster
         {
             _logger.ZLogError(ex, $"An error occurred while picking an outbox result");
 
-            await Task.Delay(Random.Shared.Next(2050, 2200), cancellationToken);
+            await Task.Delay(_polling.ErrorDelay(), cancellationToken);
 
             return null;
         }

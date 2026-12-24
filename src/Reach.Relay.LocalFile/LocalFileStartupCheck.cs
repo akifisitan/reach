@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Reach.Relay.LocalFile;
 
 public sealed class LocalFileStartupCheck : IStartupCheck
@@ -14,7 +16,7 @@ public sealed class LocalFileStartupCheck : IStartupCheck
         _logger = logger;
     }
 
-    public Task Check(CancellationToken cancellationToken)
+    public async Task Check(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -27,8 +29,8 @@ public sealed class LocalFileStartupCheck : IStartupCheck
 
         try
         {
-            CheckFile(options.LocalToRemoteFilePath);
-            CheckFile(options.RemoteToLocalFilePath);
+            await CheckFile(options.LocalToRemoteFilePath, cancellationToken).ConfigureAwait(false);
+            await CheckFile(options.RemoteToLocalFilePath, cancellationToken).ConfigureAwait(false);
         }
         catch (FileNotFoundException ex)
         {
@@ -44,13 +46,34 @@ public sealed class LocalFileStartupCheck : IStartupCheck
         }
 
         _logger.ZLogInformation($"Local-file relay configuration verified");
-
-        return Task.CompletedTask;
     }
 
-    private static void CheckFile(string filePath)
+    private static async Task CheckFile(string filePath, CancellationToken cancellationToken)
     {
-        using (File.Open(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { }
-        using (File.Open(filePath, FileMode.Append, FileAccess.Write, FileShare.Read)) { }
+        var timer = Stopwatch.StartNew();
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                using var file = File.Open(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.ReadWrite,
+                    FileShare.ReadWrite
+                );
+                return;
+            }
+            catch (IOException ex)
+                when (OperatingSystem.IsWindows()
+                    && (ex.HResult & 0xFFFF) is 32 or 33
+                    && timer.Elapsed < TimeSpan.FromSeconds(10)
+                )
+            {
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 }

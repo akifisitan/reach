@@ -6,6 +6,4 @@ public sealed record PostToLocalResult();
 
 public sealed record PollId(string Value);
 
-public sealed record PollingOptions();
-
-public record RelayCursor(long CurrentIndex, DateTimeOffset CreationTime, long PageOffset);
+public sealed record RelayPollingOptions();

@@ -8,11 +8,17 @@ internal sealed class LocalPipeRpcServer
 {
     private readonly RpcTarget _rpcTarget;
     private readonly ILogger<LocalPipeRpcServer> _logger;
+    private readonly ILocalRpcEndpoint _endpoint;
 
-    public LocalPipeRpcServer(RpcTarget rpcTarget, ILogger<LocalPipeRpcServer> logger)
+    public LocalPipeRpcServer(
+        RpcTarget rpcTarget,
+        ILogger<LocalPipeRpcServer> logger,
+        ILocalRpcEndpoint endpoint
+    )
     {
         _rpcTarget = rpcTarget;
         _logger = logger;
+        _endpoint = endpoint;
     }
 
     public async Task Start(CancellationToken cancellationToken)
@@ -20,7 +26,7 @@ internal sealed class LocalPipeRpcServer
         while (!cancellationToken.IsCancellationRequested)
         {
             var pipe = new NamedPipeServerStream(
-                LocalRpcShared.PipeName,
+                _endpoint.PipeName,
                 PipeDirection.InOut,
                 NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte,

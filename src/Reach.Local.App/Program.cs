@@ -1,14 +1,27 @@
+using System.CommandLine;
 using Reach.Local.Cli;
 using Reach.Local.Server;
 
-if (args is ["setup", "relay", .. var setupArgs])
+var rootCommand = new RootCommand("Reach local command line interface");
+var serveCommand = new Command("serve", "Start the server");
+serveCommand.SetAction((_, cancellationToken) => LocalServerStartup.Start(cancellationToken));
+rootCommand.Add(serveCommand);
+
+var setupCommand = new Command("setup", "Configure Reach");
+var setupRelayCommand = new Command("relay", "Configure the active relay interactively");
+setupRelayCommand.SetAction(
+    (_, cancellationToken) => LocalServerStartup.SetupRelay(cancellationToken)
+);
+setupCommand.Add(setupRelayCommand);
+rootCommand.Add(setupCommand);
+
+await using var serviceProvider = LocalCliStartup.AddCommands(rootCommand);
+var result = rootCommand.Parse(args);
+var invocation = new InvocationConfiguration();
+if (result.CommandResult.Command == serveCommand)
 {
-    return await LocalServerStartup.SetupRelay(setupArgs);
+    // Generic Host owns daemon signals and waits for graceful shutdown.
+    invocation.ProcessTerminationTimeout = null;
 }
 
-if (args is ["serve", .. var serveArgs])
-{
-    return await LocalServerStartup.Start(serveArgs);
-}
-
-return await LocalCliStartup.Start(args);
+return await result.InvokeAsync(invocation);

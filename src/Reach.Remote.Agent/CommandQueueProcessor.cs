@@ -15,16 +15,19 @@ internal sealed class CommandQueueProcessor
     private readonly IHandlerDispatcher<RelayCommand, RelayCommandResult> _handlerDispatcher;
     private readonly CommandResultOutbox _commandResultOutbox;
     private readonly ResiliencePipeline _retryPipeline;
+    private readonly WorkerPollingOptions _polling;
 
     public CommandQueueProcessor(
         ILogger<CommandQueueProcessor> logger,
         IDurableQueue<RelayCommand> commandQueue,
         IHandlerDispatcher<RelayCommand, RelayCommandResult> handlerDispatcher,
         CommandResultOutbox commandResultOutbox,
-        ResiliencePipelineProvider<string> resiliencePipelineProvider
+        ResiliencePipelineProvider<string> resiliencePipelineProvider,
+        IOptions<WorkerPollingOptions> polling
     )
     {
         _logger = logger;
+        _polling = polling.Value;
         _commandQueue = commandQueue;
         _handlerDispatcher = handlerDispatcher;
         _commandResultOutbox = commandResultOutbox;
@@ -61,7 +64,7 @@ internal sealed class CommandQueueProcessor
 
             if (command is null)
             {
-                await Task.Delay(Random.Shared.Next(1500, 1700), cancellationToken);
+                await Task.Delay(_polling.IdleDelay(), cancellationToken);
 
                 return null;
             }
@@ -76,7 +79,7 @@ internal sealed class CommandQueueProcessor
         {
             _logger.ZLogError(ex, $"An error occurred while picking from the queue");
 
-            await Task.Delay(Random.Shared.Next(2050, 2200), cancellationToken);
+            await Task.Delay(_polling.ErrorDelay(), cancellationToken);
 
             return null;
         }

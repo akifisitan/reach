@@ -1,0 +1,22 @@
+<Project>
+  <Target
+    Name="CheckReachBoundaries"
+    BeforeTargets="CoreCompile"
+    DependsOnTargets="ResolveReferences"
+  >
+    <ItemGroup>
+      <_ReachProject Include="@(ReferencePath->'%(MSBuildSourceProjectFile)')" />
+      <_Forbidden
+        Include="@(_ReachProject)"
+        Condition="('$(MSBuildProjectName)' == 'Reach.Remote.Agent' and $([System.String]::Copy('%(_ReachProject.Filename)').StartsWith('Reach.Local.')))
+          or ($(MSBuildProjectName.StartsWith('Reach.Local.')) and '%(_ReachProject.Filename)' == 'Reach.Remote.Agent')
+          or ('$(MSBuildProjectName)' == 'Reach.Local.Cli' and '%(_ReachProject.Filename)' == 'Reach.Local.Server')
+          or ('$(MSBuildProjectName)' == 'Reach.Local.Server' and '%(_ReachProject.Filename)' == 'Reach.Local.Cli')"
+      />
+    </ItemGroup>
+    <Error
+      Condition="'@(_Forbidden)' != ''"
+      Text="$(MSBuildProjectName) cannot reference @(_Forbidden->'%(Filename)'). Use local RPC between CLI and server and the relay between machines."
+    />
+  </Target>
+</Project>

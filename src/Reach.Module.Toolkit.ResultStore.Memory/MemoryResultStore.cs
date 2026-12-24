@@ -44,15 +44,13 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
         ArgumentNullException.ThrowIfNull(result);
 
         return Task.FromResult(
-            TryUpdate(
-                result.CommandId,
-                entry =>
-                    entry with
-                    {
-                        Status = ResultStoreStatus.Complete,
-                        Result = result,
-                        ErrorMessage = null,
-                    }
+            TryUpdate(result.CommandId, entry =>
+                entry with
+                {
+                    Status = ResultStoreStatus.Complete,
+                    Result = result,
+                    ErrorMessage = null,
+                }
             )
         );
     }
@@ -63,9 +61,12 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
         CancellationToken cancellationToken
     ) =>
         Task.FromResult(
-            TryUpdate(
-                id,
-                entry => entry with { Status = ResultStoreStatus.Failed, ErrorMessage = error }
+            TryUpdate(id, entry =>
+                entry with
+                {
+                    Status = ResultStoreStatus.Failed,
+                    ErrorMessage = error,
+                }
             )
         );
 

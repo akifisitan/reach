@@ -6,9 +6,9 @@ namespace Reach.Hosting;
 public static class ReachRelaySetupRunner
 {
     public static async Task<int> Run(
-        string[] args,
         ReachAppPaths paths,
-        Action<IServiceCollection, IConfiguration, ReachAppPaths> configureServices
+        Action<IServiceCollection, IConfiguration, ReachAppPaths> configureServices,
+        CancellationToken cancellationToken
     )
     {
         if (Console.IsInputRedirected)
@@ -19,7 +19,7 @@ public static class ReachRelaySetupRunner
             return 1;
         }
 
-        var builder = Host.CreateApplicationBuilder(args);
+        var builder = Host.CreateApplicationBuilder();
 
         builder.Configuration.ConfigureReachConfiguration(paths.AppDataBasePath);
         configureServices(builder.Services, builder.Configuration, paths);
@@ -67,7 +67,11 @@ public static class ReachRelaySetupRunner
 
         try
         {
-            return await setup.Run(CancellationToken.None).ConfigureAwait(false);
+            return await setup.Run(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return 130;
         }
         catch (Exception ex)
         {

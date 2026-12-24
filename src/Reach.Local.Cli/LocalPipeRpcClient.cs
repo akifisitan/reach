@@ -9,14 +9,17 @@ internal sealed class LocalPipeRpcClient : IRpcClient
 {
     private readonly ILogger<LocalPipeRpcClient> _logger;
     private readonly IRpcPayloadSerializer _payloadSerializer;
+    private readonly ILocalRpcEndpoint _endpoint;
 
     public LocalPipeRpcClient(
         ILogger<LocalPipeRpcClient> logger,
-        IRpcPayloadSerializer payloadSerializer
+        IRpcPayloadSerializer payloadSerializer,
+        ILocalRpcEndpoint endpoint
     )
     {
         _logger = logger;
         _payloadSerializer = payloadSerializer;
+        _endpoint = endpoint;
     }
 
     public async Task<TOut> Invoke<TIn, TOut>(TIn payload, CancellationToken cancellationToken)
@@ -65,18 +68,18 @@ internal sealed class LocalPipeRpcClient : IRpcClient
         CancellationToken cancellationToken = default
     )
     {
-        _logger.ZLogInformation($"Attempting to connect to {LocalRpcShared.PipeName}");
+        _logger.ZLogInformation($"Attempting to connect to {_endpoint.PipeName}");
 
         var pipe = new NamedPipeClientStream(
             ".",
-            LocalRpcShared.PipeName,
+            _endpoint.PipeName,
             PipeDirection.InOut,
             PipeOptions.Asynchronous
         );
 
         await pipe.ConnectAsync(connectionTimeoutMs, cancellationToken).ConfigureAwait(false);
 
-        _logger.ZLogInformation($"Connected to {LocalRpcShared.PipeName}");
+        _logger.ZLogInformation($"Connected to {_endpoint.PipeName}");
 
         var rpc = new JsonRpc(
             new LengthHeaderMessageHandler(pipe, pipe, LocalRpcShared.CreateFormatter())

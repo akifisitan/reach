@@ -1,6 +1,4 @@
 using Microsoft.Extensions.Hosting;
-using Reach.Infra.Persistence;
-using Reach.Module;
 using Reach.Options;
 using Reach.Relay;
 
@@ -9,15 +7,17 @@ namespace Reach.Hosting;
 public static class ReachDaemonRunner
 {
     public static async Task<int> Run(
-        string[] args,
         ReachAppPaths paths,
         string relaySetupCommand,
-        Action<IServiceCollection, IConfiguration, ReachAppPaths> configureServices
+        Action<IServiceCollection, IConfiguration, ReachAppPaths> configureServices,
+        CancellationToken cancellationToken
     )
     {
-        var builder = Host.CreateApplicationBuilder(args);
+        var builder = Host.CreateApplicationBuilder();
 
         builder.Configuration.ConfigureReachConfiguration(paths.AppDataBasePath);
+        builder.Services.AddHostedService<ReachStartupService>();
+
         configureServices(builder.Services, builder.Configuration, paths);
 
         using var host = builder.Build();
@@ -53,16 +53,16 @@ public static class ReachDaemonRunner
 
         try
         {
-            ValidateRelayRegistration(host.Services);
-            ValidateOptions(host.Services);
-            host.Services.ValidateMessageGraph();
+            await host.StartAsync(cancellationToken).ConfigureAwait(false);
+            await host.WaitForShutdownAsync(cancellationToken).ConfigureAwait(false);
 
-            await RunStartupChecks(host.Services, applicationLifetime.ApplicationStopping)
-                .ConfigureAwait(false);
-
-            host.Services.GetRequiredService<DatabaseInitializer>().Initialize();
-            await host.RunAsync().ConfigureAwait(false);
-
+            return 0;
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested
+                || applicationLifetime.ApplicationStopping.IsCancellationRequested
+            )
+        {
             return 0;
         }
         catch (RelayConfigurationException ex)
@@ -105,43 +105,6 @@ public static class ReachDaemonRunner
                 .Error.WriteLineAsync($"Application startup failed: {ex.Message}")
                 .ConfigureAwait(false);
             return 1;
-        }
-    }
-
-    private static async Task RunStartupChecks(
-        IServiceProvider services,
-        CancellationToken cancellationToken
-    )
-    {
-        foreach (var startupCheck in services.GetServices<IStartupCheck>())
-        {
-            await startupCheck.Check(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static void ValidateRelayRegistration(IServiceProvider services)
-    {
-        var registrations = services.GetServices<IRelayRegistration>().ToList();
-
-        if (registrations.Count != 1)
-        {
-            throw new InvalidOperationException(
-                $"Expected exactly one relay registration, but found {registrations.Count}."
-            );
-        }
-    }
-
-    private static void ValidateOptions(IServiceProvider services)
-    {
-        var failures = services
-            .GetServices<IOptionsValidationTarget>()
-            .Select(x => x.Validate())
-            .OfType<OptionsValidationFailure>()
-            .ToList();
-
-        if (failures.Count > 0)
-        {
-            throw new AggregateOptionsValidationException(failures);
         }
     }
 }

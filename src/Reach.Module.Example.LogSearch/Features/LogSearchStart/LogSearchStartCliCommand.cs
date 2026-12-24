@@ -4,16 +4,7 @@ namespace Reach.Module.Example.LogSearch.Features.LogSearchStart;
 
 internal sealed class LogSearchStartCliCommand : IChildCliCommand
 {
-    private readonly IHandlerDispatcher<CliCommandPayload, CliCommandResult> _handlerDispatcher;
-
-    public LogSearchStartCliCommand(
-        IHandlerDispatcher<CliCommandPayload, CliCommandResult> handlerDispatcher
-    )
-    {
-        _handlerDispatcher = handlerDispatcher;
-    }
-
-    public void AddTo(Command command)
+    public void AddTo(Command command, ICliCommandExecutor executor)
     {
         var searchStartCommand = new Command("start", "Search in log");
 
@@ -57,7 +48,7 @@ internal sealed class LogSearchStartCliCommand : IChildCliCommand
                 parseResult.GetRequiredValue(startTimeOption),
                 parseResult.GetRequiredValue(endTimeOption)
             ),
-            _handlerDispatcher
+            executor
         );
     }
 }

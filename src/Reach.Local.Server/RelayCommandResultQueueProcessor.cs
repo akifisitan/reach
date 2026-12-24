@@ -14,15 +14,18 @@ internal sealed class RelayCommandResultQueueProcessor
     private readonly IHandlerDispatcher<RelayCommandResult, Unit> _handlerDispatcher;
     private readonly ResiliencePipeline _retryPipeline;
     private readonly ResiliencePipeline _chaosPipeline;
+    private readonly WorkerPollingOptions _polling;
 
     public RelayCommandResultQueueProcessor(
         ILogger<RelayCommandResultQueueProcessor> logger,
         IDurableQueue<RelayCommandResult> queue,
         IHandlerDispatcher<RelayCommandResult, Unit> handlerDispatcher,
-        ResiliencePipelineProvider<string> resiliencePipelineProvider
+        ResiliencePipelineProvider<string> resiliencePipelineProvider,
+        IOptions<WorkerPollingOptions> polling
     )
     {
         _logger = logger;
+        _polling = polling.Value;
         _queue = queue;
         _handlerDispatcher = handlerDispatcher;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(RetryPolicyNames.Default);
@@ -59,8 +62,7 @@ internal sealed class RelayCommandResultQueueProcessor
 
             if (value is null)
             {
-                await Task.Delay(Random.Shared.Next(1500, 1700), cancellationToken)
-                    .ConfigureAwait(false);
+                await Task.Delay(_polling.IdleDelay(), cancellationToken).ConfigureAwait(false);
 
                 return null;
             }
@@ -77,8 +79,7 @@ internal sealed class RelayCommandResultQueueProcessor
         {
             _logger.ZLogError(ex, $"An error occurred while picking from the queue");
 
-            await Task.Delay(Random.Shared.Next(2050, 2200), cancellationToken)
-                .ConfigureAwait(false);
+            await Task.Delay(_polling.ErrorDelay(), cancellationToken).ConfigureAwait(false);
 
             return null;
         }

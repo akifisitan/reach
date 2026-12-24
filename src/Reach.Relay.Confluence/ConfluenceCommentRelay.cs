@@ -5,9 +5,8 @@ using System.Web;
 namespace Reach.Relay.Confluence;
 
 // Assumptions
-// 1. The confluence comment page is append only. No comment deletions or updates. Only new comments
-// 2. The api returns comments sorted by id or creation date. This order does not change
-// 3. The comment id is the cursor: only comments with an id greater than the stored cursor are consumed
+// 1. Confluence appends new comments to the end of the comment list.
+// 2. Existing comment positions do not change. Comments are not deleted and edits are not reprocessed.
 public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
 {
     private const string LocalToRemoteCursorName = "confluence.local_to_remote";
@@ -20,7 +19,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
     private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly IRelayTextEncoding _textEncoding;
     private readonly ConfluenceConfigurationStore _store;
-    private readonly IRelayCursorStorage _cursorStorage;
+    private readonly ConfluenceCursorRepository _cursorRepository;
 
     private ConfluenceOptions Options => _store.Current;
 
@@ -30,7 +29,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         IRelayPayloadSerializer payloadSerializer,
         IRelayTextEncoding textEncoding,
         ConfluenceConfigurationStore configurationStore,
-        IRelayCursorStorage cursorStorage
+        ConfluenceCursorRepository cursorRepository
     )
     {
         _confluenceHttpClientFactory = confluenceHttpClientFactory;
@@ -38,7 +37,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         _payloadSerializer = payloadSerializer;
         _textEncoding = textEncoding;
         _store = configurationStore;
-        _cursorStorage = cursorStorage;
+        _cursorRepository = cursorRepository;
     }
 
     public async Task<PostToRemoteResult> PostToRemote(
@@ -72,7 +71,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
     }
 
     public IAsyncEnumerable<RelayDelivery<RelayCommand>> PollFromLocal(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -84,7 +83,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
     }
 
     public IAsyncEnumerable<RelayDelivery<RelayCommandResult>> PollFromRemote(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -103,13 +102,11 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        var previousCursor = await _cursorStorage
+        var previousCursor = await _cursorRepository
             .Retrieve(cursorName, cancellationToken)
             .ConfigureAwait(false);
 
-        var lastSeenCommentId = previousCursor?.CurrentIndex ?? 0;
-
-        var pageOffset = previousCursor?.PageOffset ?? 0;
+        var nextPosition = previousCursor?.NextPosition ?? 0;
 
         var pollDelayMs = Options.PollDelayMs;
 
@@ -119,19 +116,18 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            List<ResultContent> newComments;
+            GetCommentsResponse response;
 
             try
             {
-                (newComments, pageOffset) = await ReadNewCommentsFromPage(
-                        pageId,
-                        lastSeenCommentId,
-                        pageOffset,
-                        cancellationToken
-                    )
+                response = await ReadCommentsPage(pageId, nextPosition, cancellationToken)
                     .ConfigureAwait(false);
 
                 consecutiveFailures = 0;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -163,21 +159,20 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                 continue;
             }
 
-            if (newComments.Count == 0)
+            if (response.Results.Count == 0)
             {
                 await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
 
                 continue;
             }
 
-            foreach (var resultContent in newComments)
-            {
-                var commentId = long.Parse(resultContent.Id);
+            var batchStart = (long)response.Start;
 
-                if (commentId <= lastSeenCommentId)
-                {
-                    continue;
-                }
+            for (var i = 0; i < response.Results.Count; i++)
+            {
+                var resultContent = response.Results[i];
+                var positionAfterComment = batchStart + i + 1;
+                var cursorAfterComment = new ConfluenceCursor(positionAfterComment);
 
                 TOut command;
 
@@ -195,42 +190,41 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                 {
                     _logger.ZLogError(ex, $"Value cannot be deserialized, skipping value");
 
-                    lastSeenCommentId = Math.Max(lastSeenCommentId, commentId);
-
-                    await _cursorStorage
-                        .Store(
-                            cursorName,
-                            new RelayCursor(lastSeenCommentId, DateTimeOffset.Now, pageOffset),
-                            cancellationToken
-                        )
+                    await _cursorRepository
+                        .Store(cursorName, cursorAfterComment, cancellationToken)
                         .ConfigureAwait(false);
+
+                    nextPosition = positionAfterComment;
 
                     continue;
                 }
 
                 _logger.ZLogTrace($"Received value: {command.ToString()}");
 
-                var nextCommentId = Math.Max(lastSeenCommentId, commentId);
-                var nextCursor = new RelayCursor(nextCommentId, DateTimeOffset.Now, pageOffset);
+                yield return new(command, async ct =>
+                {
+                    await _cursorRepository
+                        .Store(cursorName, cursorAfterComment, ct)
+                        .ConfigureAwait(false);
 
-                yield return new(
-                    command,
-                    async ct =>
-                    {
-                        lastSeenCommentId = nextCommentId;
+                    nextPosition = positionAfterComment;
 
-                        _logger.ZLogTrace(
-                            $"Set {nameof(lastSeenCommentId)} to {lastSeenCommentId}"
-                        );
+                    _logger.ZLogTrace($"Set next comment position to {nextPosition}");
+                });
 
-                        await _cursorStorage
-                            .Store(cursorName, nextCursor, ct)
-                            .ConfigureAwait(false);
-                    }
-                );
+                if (nextPosition != positionAfterComment)
+                {
+                    break;
+                }
             }
 
-            await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
+            if (
+                nextPosition != batchStart + response.Results.Count
+                || string.IsNullOrEmpty(response.Links.Next)
+            )
+            {
+                await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -269,80 +263,14 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
             .ConfigureAwait(false);
     }
 
-    // Pages through the comment list (oldest first), starting at the persisted page offset,
-    // and returns only comments with an id greater than afterCommentId
-    private async Task<(
-        List<ResultContent> NewComments,
-        long LastPageStart
-    )> ReadNewCommentsFromPage(
-        long pageId,
-        long afterCommentId,
-        long startOffset,
-        CancellationToken cancellationToken
-    )
-    {
-        using var httpClient = _confluenceHttpClientFactory.CreateClient();
-
-        List<ResultContent> newComments = [];
-
-        var start = startOffset;
-
-        var driftChecked = false;
-
-        while (true)
-        {
-            var batch = await ReadCommentsPage(httpClient, pageId, start, cancellationToken)
-                .ConfigureAwait(false);
-
-            // On resume from a stored offset, the cursor comment must still be within the
-            // scanned range. If it is not, the append-only assumption was violated (e.g. a
-            // comment was deleted), offsets have drifted and we restart from the beginning
-            if (!driftChecked)
-            {
-                driftChecked = true;
-
-                if (
-                    startOffset > 0
-                    && batch.Results.Count > 0
-                    && batch.Results.Max(x => long.Parse(x.Id)) < afterCommentId
-                )
-                {
-                    _logger.ZLogError(
-                        $"Stored comment page offset has drifted, restarting pagination from the beginning"
-                    );
-
-                    start = 0;
-
-                    continue;
-                }
-            }
-
-            foreach (var item in batch.Results)
-            {
-                if (long.Parse(item.Id) > afterCommentId)
-                {
-                    newComments.Add(item);
-                }
-            }
-
-            if (batch.Size < batch.Limit || batch.Results.Count == 0)
-            {
-                break;
-            }
-
-            start += batch.Size;
-        }
-
-        return (newComments, start);
-    }
-
     private async Task<GetCommentsResponse> ReadCommentsPage(
-        HttpClient httpClient,
         long pageId,
         long start,
         CancellationToken cancellationToken
     )
     {
+        using var httpClient = _confluenceHttpClientFactory.CreateClient();
+
         var query = HttpUtility.ParseQueryString(string.Empty);
 
         query.Add("start", start.ToString());
@@ -361,6 +289,13 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
             .ConfigureAwait(false);
 
         ArgumentNullException.ThrowIfNull(response);
+
+        if (response.Start != start)
+        {
+            throw new InvalidOperationException(
+                $"Confluence returned comment offset {response.Start} instead of requested offset {start}."
+            );
+        }
 
         return response;
     }

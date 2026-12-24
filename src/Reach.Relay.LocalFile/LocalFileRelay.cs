@@ -12,7 +12,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     private readonly IRelayPayloadSerializer _payloadSerializer;
     private readonly IRelayTextEncoding _textEncoding;
     private readonly ILogger<LocalFileRelay> _logger;
-    private readonly IRelayCursorStorage _cursorStorage;
+    private readonly LocalFileCursorRepository _cursorRepository;
 
     private LocalFileRelayOptions Options => _store.Current;
 
@@ -21,14 +21,14 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
         IRelayPayloadSerializer payloadSerializer,
         IRelayTextEncoding textEncoding,
         ILogger<LocalFileRelay> logger,
-        IRelayCursorStorage cursorStorage
+        LocalFileCursorRepository cursorRepository
     )
     {
         _store = configurationStore;
         _payloadSerializer = payloadSerializer;
         _textEncoding = textEncoding;
         _logger = logger;
-        _cursorStorage = cursorStorage;
+        _cursorRepository = cursorRepository;
     }
 
     public async Task<PostToRemoteResult> PostToRemote(
@@ -58,7 +58,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     }
 
     public IAsyncEnumerable<RelayDelivery<RelayCommand>> PollFromLocal(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -71,7 +71,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     }
 
     public IAsyncEnumerable<RelayDelivery<RelayCommandResult>> PollFromRemote(
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -86,17 +86,17 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
     private async IAsyncEnumerable<RelayDelivery<TOut>> InnerPoll<TOut>(
         string filePath,
         string cursorName,
-        PollingOptions? options = null,
+        RelayPollingOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
-        var defaultCursor = new RelayCursor(
+        var defaultCursor = new LocalFileCursor(
             0,
-            DateTimeOffset.Now.Subtract(TimeSpan.FromDays(1)),
-            0
+            DateTimeOffset.Now.Subtract(TimeSpan.FromDays(1))
         );
-        var cursor =
-            await _cursorStorage.Retrieve(cursorName, cancellationToken).ConfigureAwait(false)
+        var cursor = await _cursorRepository
+            .Retrieve(cursorName, cancellationToken)
+            .ConfigureAwait(false)
             ?? defaultCursor;
 
         HashSet<string> processedEntries = [];
@@ -118,11 +118,11 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
             {
                 _logger.ZLogError($"{ex.Message}. Resetting cursor");
 
-                cursor = defaultCursor;
-
-                await _cursorStorage
-                    .Store(cursorName, cursor, cancellationToken)
+                await _cursorRepository
+                    .Store(cursorName, defaultCursor, cancellationToken)
                     .ConfigureAwait(false);
+
+                cursor = defaultCursor;
 
                 continue;
             }
@@ -177,15 +177,14 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
                 {
                     _logger.ZLogError(ex, $"An error occurred");
 
-                    var skippedCursor = new RelayCursor(
+                    var skippedCursor = new LocalFileCursor(
                         baseIndex + i + 1,
                         resultContent.CreatedDate >= cursor.CreationTime
                             ? resultContent.CreatedDate
-                            : cursor.CreationTime,
-                        0
+                            : cursor.CreationTime
                     );
 
-                    await _cursorStorage
+                    await _cursorRepository
                         .Store(cursorName, skippedCursor, cancellationToken)
                         .ConfigureAwait(false);
 
@@ -198,24 +197,18 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
 
                 processedEntries.Add(commentId);
 
-                var nextCursor = new RelayCursor(
+                var nextCursor = new LocalFileCursor(
                     baseIndex + i + 1,
                     resultContent.CreatedDate >= cursor.CreationTime
                         ? resultContent.CreatedDate
-                        : cursor.CreationTime,
-                    0
+                        : cursor.CreationTime
                 );
 
-                yield return new(
-                    command,
-                    async ct =>
-                    {
-                        await _cursorStorage
-                            .Store(cursorName, nextCursor, ct)
-                            .ConfigureAwait(false);
-                        cursor = nextCursor;
-                    }
-                );
+                yield return new(command, async ct =>
+                {
+                    await _cursorRepository.Store(cursorName, nextCursor, ct).ConfigureAwait(false);
+                    cursor = nextCursor;
+                });
             }
 
             await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
@@ -224,7 +217,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
 
     private static async Task<List<Storage>> ReadLogEntries(
         string filePath,
-        RelayCursor cursor,
+        LocalFileCursor cursor,
         CancellationToken cancellationToken
     )
     {

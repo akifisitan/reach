@@ -3,6 +3,7 @@ using Polly.Retry;
 using Reach.Hosting;
 using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
+using Reach.Local.Contracts;
 using Reach.Options;
 using Reach.Relay;
 
@@ -37,6 +38,9 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<RemoteCommandCoordinator>();
         services.AddSingleton<LocalServer>();
         services.AddSingleton<LocalPipeRpcServer>();
+        services.AddSingleton<ILocalRpcEndpoint>(_ => new LocalRpcEndpoint(
+            ReachAppPaths.SessionRoot
+        ));
         services.AddSingleton<RelayCommandResultQueueProcessor>();
         services.AddSingleton<RemoteRelayPoller>();
         services.AddHostedService<LocalServerHostedService>();
@@ -49,57 +53,48 @@ internal static class ServiceCollectionExtensions
         IConfiguration configuration
     )
     {
-        var chaosOptions =
-            configuration.GetSection(ChaosOptions.SectionName).Get<ChaosOptions>() ?? new();
+        var chaosOptions = configuration.GetSection(ChaosOptions.SectionName).Get<ChaosOptions>()
+            ?? new();
 
-        services.AddResiliencePipeline(
-            RetryPolicyNames.Default,
-            x =>
-            {
-                x.AddRetry(
-                    new RetryStrategyOptions
-                    {
-                        UseJitter = true,
-                        MaxRetryAttempts = 3,
-                        Delay = TimeSpan.FromMilliseconds(500),
-                        ShouldHandle = new PredicateBuilder().Handle<Exception>(ex =>
-                            ex switch
-                            {
-                                AlreadyQueuedException => false,
-                                OperationCanceledException => false,
-                                _ => true,
-                            }
-                        ),
-                    }
-                );
+        services.AddResiliencePipeline(RetryPolicyNames.Default, x =>
+        {
+            x.AddRetry(
+                new RetryStrategyOptions
+                {
+                    UseJitter = true,
+                    MaxRetryAttempts = 3,
+                    Delay = TimeSpan.FromMilliseconds(500),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex =>
+                        ex switch
+                        {
+                            AlreadyQueuedException => false,
+                            OperationCanceledException => false,
+                            _ => true,
+                        }
+                    ),
+                }
+            );
 
-                x.AddConfiguredChaosFault(chaosOptions, chaosOptions.Retry, "retry");
-            }
+            x.AddConfiguredChaosFault(chaosOptions, chaosOptions.Retry, "retry");
+        });
+
+        services.AddResiliencePipeline(ChaosPolicyNames.RpcTransport, x =>
+            x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RpcTransport, "rpc-transport")
         );
 
-        services.AddResiliencePipeline(
-            ChaosPolicyNames.RpcTransport,
-            x => x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RpcTransport, "rpc-transport")
+        services.AddResiliencePipeline(ChaosPolicyNames.RelayResult, x =>
+            x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayResult, "relay-result")
         );
 
-        services.AddResiliencePipeline(
-            ChaosPolicyNames.RelayResult,
-            x => x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayResult, "relay-result")
+        services.AddResiliencePipeline(ChaosPolicyNames.RelayPost, x =>
+            x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayPost, "relay-post")
         );
 
-        services.AddResiliencePipeline(
-            ChaosPolicyNames.RelayPost,
-            x => x.AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayPost, "relay-post")
-        );
-
-        services.AddResiliencePipeline(
-            ChaosPolicyNames.RelayPoll,
-            x =>
-            {
-                x.AddConfiguredChaosLatency(chaosOptions, chaosOptions.RelayPoll)
-                    .AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayPoll, "relay-poll");
-            }
-        );
+        services.AddResiliencePipeline(ChaosPolicyNames.RelayPoll, x =>
+        {
+            x.AddConfiguredChaosLatency(chaosOptions, chaosOptions.RelayPoll)
+                .AddConfiguredChaosFault(chaosOptions, chaosOptions.RelayPoll, "relay-poll");
+        });
 
         return services;
     }

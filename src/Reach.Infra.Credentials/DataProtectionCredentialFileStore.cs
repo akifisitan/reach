@@ -22,18 +22,15 @@ public sealed class DataProtectionCredentialFileStore : ICredentialFileStore
         _keyDirectory = new DirectoryInfo(keyDirectoryPath);
 
         _protector = DataProtectionProvider
-            .Create(
-                _keyDirectory,
-                builder =>
-                {
-                    builder.SetApplicationName("Reach");
+            .Create(_keyDirectory, builder =>
+            {
+                builder.SetApplicationName("Reach");
 
-                    if (OperatingSystem.IsWindows())
-                    {
-                        builder.ProtectKeysWithDpapi();
-                    }
+                if (OperatingSystem.IsWindows())
+                {
+                    builder.ProtectKeysWithDpapi();
                 }
-            )
+            })
             .CreateProtector(purpose);
     }
 

@@ -4,16 +4,7 @@ namespace Reach.Module.Example.LogSearch.Features.LogSearchStatus;
 
 internal sealed class LogSearchStatusCliCommand : IChildCliCommand
 {
-    private readonly IHandlerDispatcher<CliCommandPayload, CliCommandResult> _handlerDispatcher;
-
-    public LogSearchStatusCliCommand(
-        IHandlerDispatcher<CliCommandPayload, CliCommandResult> handlerDispatcher
-    )
-    {
-        _handlerDispatcher = handlerDispatcher;
-    }
-
-    public void AddTo(Command command)
+    public void AddTo(Command command, ICliCommandExecutor executor)
     {
         var searchStatusCommand = new Command("status", "Search status");
 
@@ -31,7 +22,7 @@ internal sealed class LogSearchStatusCliCommand : IChildCliCommand
             parseResult => new LogSearchStatusCliCommandPayload(
                 parseResult.GetRequiredValue(correlationIdOption)
             ),
-            _handlerDispatcher
+            executor
         );
     }
 }

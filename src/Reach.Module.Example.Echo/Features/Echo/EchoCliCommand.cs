@@ -4,13 +4,9 @@ namespace Reach.Module.Example.Echo.Features.Echo;
 
 internal sealed class EchoCliCommand : IRootCliCommand
 {
-    private readonly IHandlerDispatcher<CliCommandPayload, CliCommandResult> _handlerDispatcher;
-    public Command Command { get; }
-
-    public EchoCliCommand(IHandlerDispatcher<CliCommandPayload, CliCommandResult> handlerDispatcher)
+    public Command CreateCommand(ICliCommandExecutor executor)
     {
-        _handlerDispatcher = handlerDispatcher;
-        Command = new Command("echo", "Echo a message");
+        var command = new Command("echo", "Echo a message");
 
         var messageOption = new Option<string>("--message", "-m")
         {
@@ -28,21 +24,22 @@ internal sealed class EchoCliCommand : IRootCliCommand
         {
             var value = x.GetValueOrDefault<int>();
 
-            if (value is < 1000 or > 5000)
+            if (value is < 10 or > 5000)
             {
-                x.AddError("Poll interval must be between 1000 and 5000 milliseconds.");
+                x.AddError("Poll interval must be between 10 and 5000 milliseconds.");
             }
         });
 
-        Command.Add(messageOption);
-        Command.Add(pollMsOption);
+        command.Add(messageOption);
+        command.Add(pollMsOption);
 
-        Command.SetPayloadAction(
+        command.SetPayloadAction(
             parseResult => new EchoCliCommandPayload(
                 parseResult.GetRequiredValue(messageOption),
                 parseResult.GetRequiredValue(pollMsOption)
             ),
-            _handlerDispatcher
+            executor
         );
+        return command;
     }
 }

@@ -17,9 +17,8 @@ public static class ChaosPipelineBuilderExtensions
             return builder;
         }
 
-        return builder.AddChaosFault(
-            pointOptions.InjectionRate,
-            () => new ChaosFaultException(pointName)
+        return builder.AddChaosFault(pointOptions.InjectionRate, () =>
+            new ChaosFaultException(pointName)
         );
     }
 

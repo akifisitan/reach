@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 namespace Reach.Local.Server;
 
 internal sealed class LocalServer

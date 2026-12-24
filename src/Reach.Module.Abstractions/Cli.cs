@@ -9,17 +9,22 @@ public abstract class CliCommandHandler<TPayload, TResult>
 
 public interface IRootCliCommand
 {
-    Command Command { get; }
+    Command CreateCommand(ICliCommandExecutor executor);
 }
 
 public interface IChildCliCommand
 {
-    void AddTo(Command command);
+    void AddTo(Command command, ICliCommandExecutor executor);
 }
 
 public abstract record CliCommandPayload;
 
 public abstract record CliCommandResult(int StatusCode);
+
+public interface ICliCommandExecutor
+{
+    Task<int> Execute(CliCommandPayload payload, CancellationToken cancellationToken);
+}
 
 public static class CliCommandExtensions
 {
@@ -30,23 +35,17 @@ public static class CliCommandExtensions
     public static void SetPayloadAction<TPayload>(
         this Command command,
         Func<ParseResult, TPayload> payloadFactory,
-        IHandlerDispatcher<CliCommandPayload, CliCommandResult> handlerDispatcher
+        ICliCommandExecutor executor
     )
         where TPayload : CliCommandPayload
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(payloadFactory);
-        ArgumentNullException.ThrowIfNull(handlerDispatcher);
+        ArgumentNullException.ThrowIfNull(executor);
 
         command.SetAction(
-            async (parseResult, cancellationToken) =>
-            {
-                var result = await handlerDispatcher
-                    .Handle(payloadFactory(parseResult), cancellationToken)
-                    .ConfigureAwait(false);
-
-                return result.StatusCode;
-            }
+            (parseResult, cancellationToken) =>
+                executor.Execute(payloadFactory(parseResult), cancellationToken)
         );
     }
 }

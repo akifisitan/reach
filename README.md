@@ -1,53 +1,96 @@
 # reach
 
+Reach sends commands from a local CLI to a remote agent through a relay and brings the results back.
+
+## Quick start
+
+Install the .NET 10 SDK, then run this from the repository root to try Echo on one machine.
+
+```powershell
+dotnet run --file scripts/dev.cs -- echo -m hello --poll-ms 10
+```
+
+The dev runner builds both executables, starts the local server and remote agent, and connects them through temporary relay files. Look for this reply in the output.
+
+```text
+Received from remote: echo: hello
+```
+
+The runner stops both processes when the command finishes and removes the session directory on success.
+
 ## Architecture
 
-Local Computer
+`reach` (CLI) ⇄ local RPC pipe ⇄ `reach serve` ⇄ file relay ⇄ `reachrd serve`
 
-`Reach.Local.Cli` ⇄ `Reach.Local.Server`
+Outside the dev runner, configure the relay once on each machine. Both sides need access to the same two files, one for commands and one for results.
 
-Remote Computer
+| Machine | Configure the relay | Start the daemon |
+| --- | --- | --- |
+| Local | `reach setup relay` | `reach serve` |
+| Remote | `reachrd setup relay` | `reachrd serve` |
 
-`Reach.Remote.Agent`
+Leave both daemons running in the foreground. Open another terminal on the local machine to run commands such as `reach echo -m hello`.
 
-Connection Flow
+## Development
 
-`Reach.Local.Cli` ⇄ `Reach.Local.Server` ⇄ `Relay` ⇄ `Reach.Remote.Agent`
+### Verify changes
 
-The `Reach.Local.App` project publishes the `reach` executable. Run `reach serve` as a
-foreground process to host the local server; other commands connect to that process over the
-local RPC pipe.
+```powershell
+dotnet run --file scripts/dev.cs -- --verify
+```
+
+This restores local tools, **formats files in place**, builds the solution, runs module tests, then checks concurrent Echo requests and a LogSearch job through both daemons.
+
+For a shorter feedback loop, run `dotnet test` for [module logic](tests/README.md) alone or `dotnet run --file scripts/dev.cs` for the smoke tests alone.
+
+### Debug the daemons
+
+```powershell
+dotnet run --file scripts/dev.cs -- --serve
+```
+
+Attach your debugger to the printed process IDs. To use the same session from another terminal, set `REACH_SESSION_ROOT` there to the printed path and run the executable shown as `REACH_CLI`. Press Ctrl+C in the runner terminal to stop both daemons.
+
+### Run several commands in one session
+
+Each runner invocation creates a fresh session. Use `--exec` to run several commands together. This example checks the server and sends a message if the check succeeds.
+
+```sh
+dotnet run --file scripts/dev.cs -- --exec "reach health && reach echo -m hello --poll-ms 10"
+```
+
+The runner puts the freshly built `reach` first on the child shell's `PATH` and sets `REACH_SESSION_ROOT` and `REACH_CLI` for that session.
+
+## Configuration
+
+The dev runner creates sessions under `.reach/dev/`. If a command fails, look in the session's `cli/logs/`, `local/logs/` and `remote/logs/` directories.
+
+Outside the runner, set `REACH_SESSION_ROOT` to an absolute directory to isolate databases, relay configuration and the local RPC pipe from the default application data.
+
+Reach loads settings in this order. Later values override earlier ones.
+
+1. `local/config.json` for the CLI and server or `remote/config.json` for the agent, under the session or application data directory.
+2. `config.json` beside the executable.
+3. Environment variables prefixed with `REACH_CONFIG_`. Use `__` between sections, as in `REACH_CONFIG_EchoOptions__ExecutionDelayMs`.
 
 ## Publishing
 
-Publish all deployable packages as single-file trimmed executables:
+Publish `Reach.Local.App` (`reach`) and `Reach.Remote.Agent` (`reachrd`) as trimmed, single-file executables for `win-x64` by default.
 
 ```powershell
 ./publish.ps1
 ```
 
-Publish all deployable packages with native AOT:
+To compile both executables with native AOT, run the following command.
 
 ```powershell
 ./publish.ps1 -Mode Aot
 ```
 
-The script publishes `Reach.Local.App` and `Reach.Remote.Agent` to `artifacts/publish/<Mode>/<Runtime>/<ProjectName>`. The default runtime is `win-x64`; override it with `-Runtime`, for example:
+Use `-Runtime` to target another platform.
 
 ```powershell
 ./publish.ps1 -Mode Regular -Runtime linux-x64
 ```
 
-Publish output excludes `.pdb` and `.xml` files.
-
-## Development
-
-### Formatting
-
-```bash
-dotnet csharpier format .
-```
-
-```bash
-dotnet format analyzers --diagnostics IDE0005 --no-restore
-```
+The script writes each package to `artifacts/publish/<Mode>/<Runtime>/<ProjectName>` and excludes `.pdb` and `.xml` files.

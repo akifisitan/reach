@@ -17,9 +17,13 @@ public static class ReachConfiguration
             reloadOnChange: false
         );
 
-#if DEBUG
-        configuration.AddJsonFile("config.json", optional: true, reloadOnChange: false);
-#endif
+        configuration.AddJsonFile(
+            Path.Combine(AppContext.BaseDirectory, "config.json"),
+            optional: true,
+            reloadOnChange: false
+        );
+
+        configuration.AddEnvironmentVariables("REACH_CONFIG_");
         return configuration;
     }
 }

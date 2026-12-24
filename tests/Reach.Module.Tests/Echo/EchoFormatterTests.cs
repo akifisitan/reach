@@ -1,4 +1,6 @@
-namespace Reach.Module.Example.Echo.Tests;
+using Reach.Module.Example.Echo;
+
+namespace Reach.Module.Tests.Echo;
 
 internal sealed class EchoFormatterTests
 {

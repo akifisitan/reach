@@ -1,4 +1,5 @@
 using Reach.Infra.Credentials;
+using Reach.Infra.Persistence;
 
 namespace Reach.Relay.Confluence;
 
@@ -17,6 +18,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRelayRegistration>(new RelayRegistration("confluence"));
         services.AddSingleton(new ConfluenceConfigurationStore(basePath));
         services.AddSingleton<ConfluenceCommentRelay>();
+        services.AddSingleton<ConfluenceCursorRepository>();
+        services.AddSingleton<IDbInitializable>(sp =>
+            sp.GetRequiredService<ConfluenceCursorRepository>()
+        );
         services.AddSingleton<ILocalRelay>(sp => sp.GetRequiredService<ConfluenceCommentRelay>());
         services.AddSingleton<IRemoteRelay>(sp => sp.GetRequiredService<ConfluenceCommentRelay>());
         services.AddSingleton<IConfluenceHttpClientFactory, ConfluenceHttpClientFactory>();

@@ -13,15 +13,18 @@ internal sealed class LocalRelayPoller
     private readonly IDurableQueue<RelayCommand> _commandQueue;
     private readonly ResiliencePipeline _retryPipeline;
     private readonly ResiliencePipeline _chaosPipeline;
+    private readonly WorkerPollingOptions _polling;
 
     public LocalRelayPoller(
         IRemoteRelay relay,
         ILogger<LocalRelayPoller> logger,
         IDurableQueue<RelayCommand> commandQueue,
-        ResiliencePipelineProvider<string> resiliencePipelineProvider
+        ResiliencePipelineProvider<string> resiliencePipelineProvider,
+        IOptions<WorkerPollingOptions> polling
     )
     {
         _relay = relay;
+        _polling = polling.Value;
         _logger = logger;
         _commandQueue = commandQueue;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(RetryPolicyNames.Default);
@@ -70,7 +73,7 @@ internal sealed class LocalRelayPoller
                 _logger.ZLogWarning(ex, $"An error occurred while polling from local");
             }
 
-            await Task.Delay(Random.Shared.Next(2000, 2200), cancellationToken);
+            await Task.Delay(_polling.RelayRecoveryDelay(), cancellationToken);
         }
     }
 

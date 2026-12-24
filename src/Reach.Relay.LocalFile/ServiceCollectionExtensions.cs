@@ -1,3 +1,5 @@
+using Reach.Infra.Persistence;
+
 namespace Reach.Relay.LocalFile;
 
 public static class ServiceCollectionExtensions
@@ -15,6 +17,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRelayRegistration>(new RelayRegistration("local-file"));
         services.AddSingleton(new LocalFileConfigurationStore(basePath));
         services.AddSingleton<LocalFileRelay>();
+        services.AddSingleton<LocalFileCursorRepository>();
+        services.AddSingleton<IDbInitializable>(sp =>
+            sp.GetRequiredService<LocalFileCursorRepository>()
+        );
         services.AddSingleton<ILocalRelay>(sp => sp.GetRequiredService<LocalFileRelay>());
         services.AddSingleton<IRemoteRelay>(sp => sp.GetRequiredService<LocalFileRelay>());
         services.AddSingleton<IRelayTextEncoding>(

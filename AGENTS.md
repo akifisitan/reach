@@ -1,5 +1,1 @@
-# AGENTS.md
-
-- Run `dotnet build` to validate build
-- Run `dotnet csharpier format .` after editing
-- Always use `var`
+After edits run `dotnet run --file scripts/dev.cs -- --verify`.

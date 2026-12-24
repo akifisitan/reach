@@ -6,10 +6,32 @@ public sealed record ReachAppPaths
     public required string LogFilePath { get; init; }
     public string? LockFilePath { get; init; }
 
-    public static readonly string SharedPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        Constants.AppPackageName
-    );
+    public static string? SessionRoot =>
+        ValidateSessionRoot(Environment.GetEnvironmentVariable("REACH_SESSION_ROOT"));
+
+    public static string SharedPath =>
+        SessionRoot
+        ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Constants.AppPackageName
+        );
+
+    internal static string? ValidateSessionRoot(string? raw)
+    {
+        if (raw is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(raw) || !Path.IsPathFullyQualified(raw))
+        {
+            throw new InvalidOperationException(
+                $"REACH_SESSION_ROOT must be a fully-qualified path: '{raw}'."
+            );
+        }
+
+        return Path.GetFullPath(raw);
+    }
 
     public static ReachAppPaths LocalServer() =>
         Create("local", lockFileName: $"{Constants.AppName}.local.server.lock");

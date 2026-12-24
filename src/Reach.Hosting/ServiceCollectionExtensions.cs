@@ -7,6 +7,7 @@ using Reach.Infra.Persistence;
 using Reach.Module;
 using Reach.Module.Example.Echo;
 using Reach.Module.Example.LogSearch;
+using Reach.Options;
 using Reach.Relay;
 using Reach.Relay.LocalFile;
 using ZLogger.Formatters;
@@ -21,6 +22,10 @@ public static class ServiceCollectionExtensions
         string basePath
     )
     {
+        services
+            .AddOptions<WorkerPollingOptions>()
+            .Bind(configuration.GetSection(nameof(WorkerPollingOptions)))
+            .WithValidator<WorkerPollingOptions, WorkerPollingOptionsValidator>();
         services.AddSingleton<IConsolePrompter, ConsolePrompter>();
         services.AddSingleton<IConsoleWriter, ConsoleWriter>();
 
@@ -52,9 +57,22 @@ public static class ServiceCollectionExtensions
 
         services.AddPersistence();
 
+        services.AddReachModules();
+        services
+            .AddOptions<EchoOptions>()
+            .Bind(configuration.GetSection(nameof(EchoOptions)))
+            .Validate(
+                x => x.ExecutionDelayMs is >= 0 and <= 60000,
+                "ExecutionDelayMs must be between 0 and 60000."
+            );
+
+        return services;
+    }
+
+    public static IServiceCollection AddReachModules(this IServiceCollection services)
+    {
         services.AddExampleLogSearchModule();
         services.AddExampleEchoModule();
-
         return services;
     }
 
@@ -68,26 +86,23 @@ public static class ServiceCollectionExtensions
         {
             x.ClearProviders()
                 .AddConfiguration(configuration.GetSection("Logging"))
-                .AddZLoggerFile(
-                    paths.LogFilePath,
-                    options =>
-                    {
-                        options.UsePlainTextFormatter(
-                            static (PlainTextZLoggerFormatter formatter) =>
-                            {
-                                formatter.SetPrefixFormatter(
-                                    $"[{0:local-longdate}][{1:short}][{2}] ",
-                                    (in MessageTemplate template, in LogInfo logInfo) =>
-                                        template.Format(
-                                            logInfo.Timestamp,
-                                            logInfo.LogLevel,
-                                            logInfo.Category
-                                        )
-                                );
-                            }
-                        );
-                    }
-                );
+                .AddZLoggerFile(paths.LogFilePath, options =>
+                {
+                    options.UsePlainTextFormatter(
+                        static (PlainTextZLoggerFormatter formatter) =>
+                        {
+                            formatter.SetPrefixFormatter(
+                                $"[{0:local-longdate}][{1:short}][{2}] ",
+                                (in MessageTemplate template, in LogInfo logInfo) =>
+                                    template.Format(
+                                        logInfo.Timestamp,
+                                        logInfo.LogLevel,
+                                        logInfo.Category
+                                    )
+                            );
+                        }
+                    );
+                });
         });
 
         OpenLogFileOnStart(configuration, paths);

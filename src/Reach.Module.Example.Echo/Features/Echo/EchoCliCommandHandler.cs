@@ -25,6 +25,9 @@ internal sealed class EchoCliCommandHandler
         CancellationToken cancellationToken
     )
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        cancellationToken = timeout.Token;
         try
         {
             var result = await _rpcClient
