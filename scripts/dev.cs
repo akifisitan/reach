@@ -11,6 +11,7 @@ if (args is ["-h" or "--help"])
           dotnet run --file scripts/dev.cs -- <reach args...>  Run a single Reach CLI command against an isolated session
           dotnet run --file scripts/dev.cs -- --exec <cmd>     Run a custom shell command
           dotnet run --file scripts/dev.cs -- --serve          Keep daemons running in the foreground until Ctrl+C
+          dotnet run --file scripts/dev.cs -- --no-build ...   Reuse existing Debug binaries for a fresh session
         """
     );
     return 0;
@@ -43,8 +44,24 @@ var remoteExe = Path.Combine(
     "reachrd" + ext
 );
 
+var skipBuild = args is ["--no-build", ..];
+if (skipBuild)
+{
+    args = args[1..];
+    if (args is ["--verify", ..])
+    {
+        await Console.Error.WriteLineAsync("--verify requires a build. Remove --no-build.");
+        return 1;
+    }
+    if (!File.Exists(reachExe) || !File.Exists(remoteExe))
+    {
+        await Console.Error.WriteLineAsync("Missing Debug binaries. Run once without --no-build.");
+        return 1;
+    }
+}
+
 var verify = args is ["--verify"];
-if (await RunBuild(verify) != 0)
+if (!skipBuild && await RunBuild(verify) != 0)
 {
     return 1;
 }

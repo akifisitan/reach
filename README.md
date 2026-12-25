@@ -43,6 +43,16 @@ This restores local tools, **formats files in place**, builds the solution, runs
 
 For a shorter feedback loop, run `dotnet test` for [module logic](tests/README.md) alone or `dotnet run --file scripts/dev.cs` for the smoke tests alone.
 
+### Repeat a command after a build
+
+When the source and build settings are unchanged, reuse the Debug binaries in a fresh session.
+
+```powershell
+dotnet run --file scripts/dev.cs -- --no-build echo -m ping --poll-ms 10
+```
+
+Put `--no-build` after the separator so it reaches the dev runner. It skips both application builds and does no freshness check. Omit it after edits or a branch switch. Verification always builds.
+
 ### Debug the daemons
 
 ```powershell
@@ -53,13 +63,13 @@ Attach your debugger to the printed process IDs. To use the same session from an
 
 ### Run several commands in one session
 
-Each runner invocation creates a fresh session. Use `--exec` to run several commands together. This example checks the server and sends a message if the check succeeds.
+Use `--exec` when commands can share state. It pays the startup cost once, even for a loop of CLI calls. This example checks the server and sends a message if the check succeeds.
 
 ```sh
 dotnet run --file scripts/dev.cs -- --exec "reach health && reach echo -m hello --poll-ms 10"
 ```
 
-The runner puts the freshly built `reach` first on the child shell's `PATH` and sets `REACH_SESSION_ROOT` and `REACH_CLI` for that session.
+The runner puts the Debug build of `reach` first on the child shell's `PATH` and sets `REACH_SESSION_ROOT` and `REACH_CLI` for that session. Use `--no-build --exec` to skip rebuilding as well.
 
 ## Configuration
 
