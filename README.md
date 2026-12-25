@@ -55,14 +55,16 @@ three types in the source-generated JSON context for Native AOT.
 [JsonSerializable(typeof(CommandOutcome<SearchFileResult>.Error))]
 ```
 
-Choose one local handler per result type.
+Echo, LogSearch and SOAP each register a named local result handler. The memory and
+SQLite stores register an `ICommandResultPersister<T>` that maps outcomes to store
+operations. Each handler decides how to handle a missing or closed entry.
 
 - Use `.WithStoredCommandResult<SearchFileResult>()` with a registered memory or SQLite
   store. Insert the pending ID before submitting the command. The first success or failure
   closes that entry. The handler logs and acknowledges duplicate or unknown IDs.
 - Use `.WithRelayCommandResultHandler<MyHandler>()` for custom behavior. Derive from
   `RelayCommandResultHandler<RelayCommandResult<SearchFileResult>>` to receive both cases.
-  Call `await store.Store(result, cancellationToken)` to reuse the same persistence logic.
+  Call `await persister.Store(result, cancellationToken)` to reuse the same persistence logic.
   It returns false if no pending entry matched. Make any other side effects safe to repeat.
 
 The generic envelope changes the relay and stored result formats. Upgrade both daemons

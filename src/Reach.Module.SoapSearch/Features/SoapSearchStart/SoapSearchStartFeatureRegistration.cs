@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.SoapSearch.Features.SoapSearchStart;
 
@@ -14,7 +13,7 @@ internal static class SoapSearchStartFeatureRegistration
                 .WithJson<SoapSearchStartJsonRegistration>()
                 .WithRemoteCommandRpcHandler<SoapSearchStartHandler>()
                 .WithRelayCommandHandler<SoapSearchCommandHandler>()
-                .WithStoredCommandResult<SoapSearchResult>()
+                .WithRelayCommandResultHandler<SoapSearchCommandResultHandler>()
         );
         return services;
     }

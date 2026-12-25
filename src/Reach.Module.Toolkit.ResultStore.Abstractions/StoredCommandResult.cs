@@ -8,42 +8,21 @@ public static class StoredCommandResultExtensions
 {
     public static ModuleFeatureBuilder WithStoredCommandResult<T>(this ModuleFeatureBuilder feature)
         where T : class => feature.WithRelayCommandResultHandler<StoredCommandResultHandler<T>>();
-
-    public static Task<bool> Store<T>(
-        this IResultStore<T> store,
-        RelayCommandResult<T> result,
-        CancellationToken cancellationToken
-    )
-        where T : class =>
-        result.Outcome switch
-        {
-            CommandOutcome<T>.Success success => store.TrySetAsComplete(
-                result.CommandId,
-                success.Value,
-                cancellationToken
-            ),
-            CommandOutcome<T>.Error error => store.TrySetAsFailed(
-                result.CommandId,
-                error.Message,
-                cancellationToken
-            ),
-            _ => throw new InvalidOperationException("Unknown command outcome."),
-        };
 }
 
 internal sealed class StoredCommandResultHandler<T>
     : RelayCommandResultHandler<RelayCommandResult<T>>
     where T : class
 {
-    private readonly IResultStore<T> _store;
+    private readonly ICommandResultPersister<T> _persister;
     private readonly ILogger<StoredCommandResultHandler<T>> _logger;
 
     public StoredCommandResultHandler(
-        IResultStore<T> store,
+        ICommandResultPersister<T> persister,
         ILogger<StoredCommandResultHandler<T>> logger
     )
     {
-        _store = store;
+        _persister = persister;
         _logger = logger;
     }
 
@@ -52,7 +31,7 @@ internal sealed class StoredCommandResultHandler<T>
         CancellationToken cancellationToken
     )
     {
-        if (!await _store.Store(result, cancellationToken).ConfigureAwait(false))
+        if (!await _persister.Store(result, cancellationToken).ConfigureAwait(false))
         {
             _logger.ZLogWarning($"No pending entry for command {result.CommandId}");
         }

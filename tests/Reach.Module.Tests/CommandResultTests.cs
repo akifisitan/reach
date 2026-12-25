@@ -114,6 +114,7 @@ internal sealed class CommandResultTests
     {
         await store.Insert("one", Token);
         await store.Insert("two", Token);
+        var persister = new CommandResultPersister<string>(store);
         var success = new RelayCommandResult<string>(
             "one",
             new CommandOutcome<string>.Success("original")
@@ -122,11 +123,15 @@ internal sealed class CommandResultTests
             "two",
             new CommandOutcome<string>.Error("failed")
         );
-        await Assert.That(await store.Store(success, Token)).IsTrue();
-        await Assert.That(await store.Store(failure, Token)).IsTrue();
-        await Assert.That(await store.Store(success, Token)).IsFalse();
-        await Assert.That(await store.Store(failure with { CommandId = "one" }, Token)).IsFalse();
-        await Assert.That(await store.Store(success with { CommandId = "two" }, Token)).IsFalse();
+        await Assert.That(await persister.Store(success, Token)).IsTrue();
+        await Assert.That(await persister.Store(failure, Token)).IsTrue();
+        await Assert.That(await persister.Store(success, Token)).IsFalse();
+        await Assert
+            .That(await persister.Store(failure with { CommandId = "one" }, Token))
+            .IsFalse();
+        await Assert
+            .That(await persister.Store(success with { CommandId = "two" }, Token))
+            .IsFalse();
         var first = await store.GetValue("one", Token);
         var second = await store.GetValue("two", Token);
         await Assert.That(first?.Status).IsEqualTo(ResultStoreStatus.Complete);
@@ -139,12 +144,12 @@ internal sealed class CommandResultTests
 
     private sealed class CustomHandler : RelayCommandResultHandler<RelayCommandResult<string>>
     {
-        private readonly IResultStore<string> _store;
+        private readonly ICommandResultPersister<string> _persister;
         public int Calls { get; private set; }
 
-        public CustomHandler(IResultStore<string> store)
+        public CustomHandler(ICommandResultPersister<string> persister)
         {
-            _store = store;
+            _persister = persister;
         }
 
         protected override async Task<Unit> Handle(
@@ -153,7 +158,7 @@ internal sealed class CommandResultTests
         )
         {
             Calls++;
-            await _store.Store(result, cancellationToken);
+            await _persister.Store(result, cancellationToken);
             return new();
         }
     }

@@ -1,5 +1,3 @@
-using Reach.Module.Toolkit.ResultStore;
-
 namespace Reach.Module.Example.LogSearch.Features.LogSearchStart;
 
 internal static class LogSearchStartFeatureRegistration
@@ -13,7 +11,7 @@ internal static class LogSearchStartFeatureRegistration
                 .WithCliCommandHandler<LogSearchStartCliCommandHandler>()
                 .WithRemoteCommandRpcHandler<LogSearchStartHandler>()
                 .WithRelayCommandHandler<SearchFileCommandHandler>()
-                .WithStoredCommandResult<SearchFileResult>()
+                .WithRelayCommandResultHandler<SearchFileCommandResultHandler>()
         );
 
         return services;

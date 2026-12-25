@@ -18,6 +18,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<MemoryResultStore<TResult>>()
         );
 
+        services.AddSingleton<ICommandResultPersister<TResult>, CommandResultPersister<TResult>>();
+
         return services;
     }
 }
