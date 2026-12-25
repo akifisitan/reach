@@ -165,11 +165,7 @@ async Task<int> RunBuild(bool verifyAll)
             ["build"],
             ["test", "--no-build"],
         }
-        : new string[][]
-        {
-            ["build", "src/Reach.Local.App", "--verbosity", "quiet"],
-            ["build", "src/Reach.Remote.Agent", "--verbosity", "quiet"],
-        };
+        : new string[][] { ["build", "scripts/dev.slnf", "--verbosity", "quiet"] };
 
     foreach (var command in commands)
     {
