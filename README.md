@@ -41,6 +41,14 @@ dotnet run --file scripts/dev.cs -- --verify
 
 This restores local tools, **formats files in place**, builds the solution, runs module tests, then checks concurrent Echo requests and a LogSearch job through both daemons.
 
+To repeat the same module tests after a successful Debug build, run the test assembly directly. This skips project discovery and compilation.
+
+```sh
+dotnet tests/Reach.Module.Tests/bin/Debug/net10.0/Reach.Module.Tests.dll
+```
+
+This runs only the existing module test binary. After edits, rebuild with `dotnet test` or run the full verification above.
+
 For a shorter feedback loop, run `dotnet test` for [module logic](tests/README.md) alone or `dotnet run --file scripts/dev.cs` for the smoke tests alone.
 
 ### Debug the daemons
