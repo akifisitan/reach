@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Reach.Infra.Persistence;
+using Reach.Module.Example.Echo.Features.Echo;
 using Reach.Module.Toolkit.ResultStore;
 using Reach.Module.Toolkit.ResultStore.Memory;
 using Reach.Module.Toolkit.ResultStore.Sqlite;
@@ -15,52 +16,42 @@ internal sealed class CommandResultTests
     private static CancellationToken Token => TestContext.Current!.Execution.CancellationToken;
 
     [Test]
-    [Arguments(true)]
-    [Arguments(false)]
-    public async Task BothOutcomesReachTheSelectedHandler(bool custom)
+    public async Task EchoHandlerPersistsBothOutcomes()
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
-        services.AddMemoryResultStore<string>();
+        services.AddMemoryResultStore<EchoResult>();
         services.AddFeature(feature =>
-        {
-            if (custom)
-            {
-                feature.WithRelayCommandResultHandler<CustomHandler>();
-            }
-            else
-            {
-                feature.WithStoredCommandResult<string>();
-            }
-        });
+            feature.WithRelayCommandResultHandler<EchoCommandResultHandler>()
+        );
 
         await using var provider = services.BuildServiceProvider();
         var dispatcher = provider.GetRequiredService<
             IHandlerDispatcher<RelayCommandResult, Unit>
         >();
-        var store = provider.GetRequiredService<IResultStore<string>>();
+        var store = provider.GetRequiredService<IResultStore<EchoResult>>();
         await store.Insert("one", Token);
         await store.Insert("two", Token);
         await dispatcher.Handle(
-            new RelayCommandResult<string>("one", new CommandOutcome<string>.Success("value")),
+            new RelayCommandResult<EchoResult>(
+                "one",
+                new CommandOutcome<EchoResult>.Success(new("value"))
+            ),
             Token
         );
         await dispatcher.Handle(
-            new RelayCommandResult<string>("two", new CommandOutcome<string>.Error("failure")),
+            new RelayCommandResult<EchoResult>(
+                "two",
+                new CommandOutcome<EchoResult>.Error("failure")
+            ),
             Token
         );
 
         var first = await store.GetValue("one", Token);
         var second = await store.GetValue("two", Token);
-        await Assert.That(first?.Result).IsEqualTo("value");
+        await Assert.That(first?.Result?.Reply).IsEqualTo("value");
         await Assert.That(second?.ErrorMessage).IsEqualTo("failure");
-        if (custom)
-        {
-            var handler = (CustomHandler)
-                provider.GetRequiredService<IHandler<RelayCommandResult, Unit>>();
-            await Assert.That(handler.Calls).IsEqualTo(2);
-        }
     }
 
     [Test]
@@ -140,27 +131,6 @@ internal sealed class CommandResultTests
         await Assert.That(second?.Status).IsEqualTo(ResultStoreStatus.Failed);
         await Assert.That(second?.Result).IsNull();
         await Assert.That(second?.ErrorMessage).IsEqualTo("failed");
-    }
-
-    private sealed class CustomHandler : RelayCommandResultHandler<RelayCommandResult<string>>
-    {
-        private readonly ICommandResultPersister<string> _persister;
-        public int Calls { get; private set; }
-
-        public CustomHandler(ICommandResultPersister<string> persister)
-        {
-            _persister = persister;
-        }
-
-        protected override async Task<Unit> Handle(
-            RelayCommandResult<string> result,
-            CancellationToken cancellationToken
-        )
-        {
-            Calls++;
-            await _persister.Store(result, cancellationToken);
-            return new();
-        }
     }
 
     private sealed class StringSerializer : IPersistencePayloadSerializer

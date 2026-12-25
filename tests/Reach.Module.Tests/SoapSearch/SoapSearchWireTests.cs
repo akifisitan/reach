@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Features.SoapSearchStart;
 using Reach.Module.SoapSearch.Features.SoapSearchStatus;
-using Reach.Module.Toolkit.ResultStore;
 using Reach.Relay;
 
 namespace Reach.Module.Tests.SoapSearch;
@@ -25,7 +24,7 @@ internal sealed class SoapSearchWireTests
             feature.WithRelayCommandHandler<SoapSearchCommandHandler>();
             for (var i = 0; i < count; i++)
             {
-                feature.WithStoredCommandResult<SoapSearchResult>();
+                feature.WithRelayCommandResultHandler<SoapSearchCommandResultHandler>();
             }
         });
 
