@@ -1,5 +1,11 @@
+#:project ../src/Reach.Infra.Credentials/Reach.Infra.Credentials.csproj
+
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Text.Json;
+using Reach.Infra.Credentials;
+
+const string mockToken = "reach-local-mock-token";
 
 if (args is ["-h" or "--help"])
 {
@@ -42,6 +48,15 @@ var remoteExe = Path.Combine(
     "net10.0",
     "reachrd" + ext
 );
+var mockExe = Path.Combine(
+    repo,
+    "tools",
+    "Reach.Mock.ConfluenceApi",
+    "bin",
+    "Debug",
+    "net10.0",
+    "Reach.Mock.ConfluenceApi" + ext
+);
 
 var verify = args is ["--verify"];
 if (await RunBuild(verify) != 0)
@@ -50,7 +65,6 @@ if (await RunBuild(verify) != 0)
 }
 
 var sessionRoot = Path.Combine(repo, ".reach", "dev", Guid.NewGuid().ToString("N")[..12]);
-await PrepareSession(sessionRoot);
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -64,6 +78,12 @@ var exitCode = 0;
 
 try
 {
+    var mockInfo = CreateStartInfo(mockExe, ["--port", "0"], redirect: false);
+    mockInfo.RedirectStandardOutput = true;
+    var mock = StartSessionProcess(mockInfo);
+    var mockUrl = await WaitForMock(mock, cts.Token);
+    await PrepareSession(sessionRoot, mockUrl);
+
     var local = StartDaemon(reachExe);
     var remote = StartDaemon(remoteExe);
     await WaitUntilReady(cts.Token);
@@ -72,7 +92,8 @@ try
     {
         Console.WriteLine($"REACH_SESSION_ROOT={sessionRoot}");
         Console.WriteLine($"REACH_CLI={reachExe}");
-        Console.WriteLine($"PIDs: local={local.Id}, remote={remote.Id}");
+        Console.WriteLine($"REACH_MOCK_CONFLUENCE_URL={mockUrl}");
+        Console.WriteLine($"PIDs: local={local.Id}, remote={remote.Id}, confluenceMock={mock.Id}");
         Console.WriteLine("Press Ctrl+C to stop.");
         try
         {
@@ -189,20 +210,43 @@ async Task<int> RunBuild(bool verifyAll)
     return 0;
 }
 
-async Task PrepareSession(string root)
+async Task PrepareSession(string root, Uri mockUrl)
 {
     Directory.CreateDirectory(root);
+
+    await WriteConfig(Path.Combine(root, "confluence.json"), json =>
+    {
+        json.WriteString("BaseUrl", mockUrl.AbsoluteUri);
+        json.WriteNumber("LocalToRemotePageId", 1);
+        json.WriteNumber("RemoteToLocalPageId", 2);
+        json.WriteNumber("PollDelayMs", 500);
+        json.WriteNumber("BatchLimit", 100);
+    });
+    var credentialStore = new DataProtectionCredentialFileStore(
+        Path.Combine(root, "confluence.credential"),
+        Path.Combine(root, "credential-keys"),
+        "Reach.ConfluenceCredential.v1"
+    );
+    credentialStore.Save(mockToken);
 
     var commands = Path.Combine(root, "commands.jsonl");
     var results = Path.Combine(root, "results.jsonl");
     await File.WriteAllTextAsync(commands, "");
     await File.WriteAllTextAsync(results, "");
-    await using var stream = File.Create(Path.Combine(root, "local-file.json"));
+    await WriteConfig(Path.Combine(root, "local-file.json"), json =>
+    {
+        json.WriteString("LocalToRemoteFilePath", commands);
+        json.WriteString("RemoteToLocalFilePath", results);
+        json.WriteNumber("PollDelayMs", 10);
+    });
+}
+
+static async Task WriteConfig(string path, Action<Utf8JsonWriter> writeProperties)
+{
+    await using var stream = File.Create(path);
     await using var json = new Utf8JsonWriter(stream);
     json.WriteStartObject();
-    json.WriteString("LocalToRemoteFilePath", commands);
-    json.WriteString("RemoteToLocalFilePath", results);
-    json.WriteNumber("PollDelayMs", 10);
+    writeProperties(json);
     json.WriteEndObject();
 }
 
@@ -236,12 +280,56 @@ ProcessStartInfo CreateStartInfo(string fileName, string[] arguments, bool redir
 Process StartDaemon(string exe)
 {
     var info = CreateStartInfo(exe, ["serve"], redirect: true);
-    var process = Process.Start(info)!;
+    var process = StartSessionProcess(info);
     // Drain pipes so child processes never block on full stdout/stderr buffers.
     _ = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
     _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+    return process;
+}
+
+Process StartSessionProcess(ProcessStartInfo info)
+{
+    var process = Process.Start(info)!;
     daemons.Add(process);
     return process;
+}
+
+async Task<Uri> WaitForMock(Process mock, CancellationToken ct)
+{
+    const string addressPrefix = "REACH_MOCK_CONFLUENCE_URL=";
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+    try
+    {
+        while (await mock.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
+        {
+            if (!line.StartsWith(addressPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            _ = mock.StandardOutput.ReadToEndAsync(CancellationToken.None);
+            var url = new Uri(line[addressPrefix.Length..]);
+            using var client = new HttpClient { BaseAddress = url };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                mockToken
+            );
+            using var response = await client.GetAsync(
+                "confluence/rest/api/user/current",
+                timeout.Token
+            );
+            response.EnsureSuccessStatusCode();
+            return url;
+        }
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+    {
+        throw new TimeoutException("The Confluence mock did not become ready within 30 seconds.");
+    }
+
+    throw new InvalidOperationException("The Confluence mock exited before reporting its URL.");
 }
 
 static async Task<int> RunStreaming(ProcessStartInfo info, CancellationToken ct)
