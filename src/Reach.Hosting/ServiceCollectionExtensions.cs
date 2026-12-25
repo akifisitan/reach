@@ -59,6 +59,9 @@ public static class ServiceCollectionExtensions
 
         services.AddReachModules();
         services
+            .AddOptions<LogSearchOptions>()
+            .Bind(configuration.GetSection(nameof(LogSearchOptions)));
+        services
             .AddOptions<EchoOptions>()
             .Bind(configuration.GetSection(nameof(EchoOptions)))
             .Validate(

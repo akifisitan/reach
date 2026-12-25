@@ -234,6 +234,10 @@ ProcessStartInfo CreateStartInfo(string fileName, string[] arguments, bool redir
     info.Environment["REACH_CONFIG_WorkerPollingOptions__RelayRecoveryDelayMs"] = "10";
     info.Environment["REACH_CONFIG_WorkerPollingOptions__RelayRecoveryJitterMs"] = "0";
     info.Environment["REACH_CONFIG_EchoOptions__ExecutionDelayMs"] = "0";
+    if (verify || args.Length == 0)
+    {
+        info.Environment["REACH_CONFIG_LogSearchOptions__SimulateLatency"] = "false";
+    }
     return info;
 }
 
