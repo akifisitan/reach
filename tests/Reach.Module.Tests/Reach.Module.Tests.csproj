@@ -7,5 +7,6 @@
     <PackageReference Include="TUnit" />
     <ProjectReference Include="../../src/Reach.Module.Example.Echo/Reach.Module.Example.Echo.csproj" />
     <ProjectReference Include="../../src/Reach.Module.Example.LogSearch/Reach.Module.Example.LogSearch.csproj" />
+    <ProjectReference Include="../../src/Reach.Module.SoapSearch/Reach.Module.SoapSearch.csproj" />
   </ItemGroup>
 </Project>

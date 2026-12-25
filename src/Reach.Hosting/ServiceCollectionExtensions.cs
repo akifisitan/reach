@@ -7,6 +7,7 @@ using Reach.Infra.Persistence;
 using Reach.Module;
 using Reach.Module.Example.Echo;
 using Reach.Module.Example.LogSearch;
+using Reach.Module.SoapSearch;
 using Reach.Options;
 using Reach.Relay;
 using Reach.Relay.Confluence;
@@ -76,6 +77,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddExampleLogSearchModule();
         services.AddExampleEchoModule();
+        services.AddSoapSearchModule();
         return services;
     }
 
