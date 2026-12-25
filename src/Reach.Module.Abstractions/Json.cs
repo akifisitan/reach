@@ -14,49 +14,44 @@ public interface IWireJsonRegistration
 public static class WireJsonExtensions
 {
     public static JsonSerializerOptions CreateJsonSerializerOptions(
-        IReadOnlyList<IWireJsonRegistration> jsonTypeInfoRegistrations
+        IReadOnlyList<IWireJsonRegistration> registrations
     )
     {
-        var jsonSerializerOptions = new JsonSerializerOptions
+        var resolver = JsonTypeInfoResolver.Combine([
+            ModuleJsonSerializerContext.Default,
+            .. registrations.Select(registration => registration.Resolver),
+        ]);
+
+        var options = new JsonSerializerOptions
         {
             RespectNullableAnnotations = true,
             RespectRequiredConstructorParameters = true,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            TypeInfoResolver = resolver.WithAddedModifier(typeInfo =>
+            {
+                ConfigureFrameworkTypes(typeInfo);
+                foreach (var registration in registrations)
+                {
+                    registration.Configure(typeInfo);
+                }
+            }),
         };
 
-        jsonSerializerOptions.TypeInfoResolverChain.Add(
-            ModuleJsonSerializerContext.Default.WithAddedModifier(jsonTypeInfo =>
-            {
-                jsonTypeInfo.RegisterDerivedType<RpcResult, RemoteCommandRequest>(
-                    "remoteCommand.request"
-                );
-                jsonTypeInfo.RegisterResultTypes<RpcResult, RemoteCommandSubmissionResult>(
-                    "remoteCommand.submission.result",
-                    (
-                        typeof(RemoteCommandSubmissionResult.Accepted),
-                        "remoteCommand.submission.result.accepted"
-                    ),
-                    (
-                        typeof(RemoteCommandSubmissionResult.Failed),
-                        "remoteCommand.submission.result.failed"
-                    )
-                );
+        options.MakeReadOnly();
+        return options;
+    }
 
-                foreach (var jsonRegistration in jsonTypeInfoRegistrations)
-                {
-                    jsonRegistration.Configure(jsonTypeInfo);
-                }
-            })
+    private static void ConfigureFrameworkTypes(JsonTypeInfo typeInfo)
+    {
+        typeInfo.RegisterDerivedType<RpcResult, RemoteCommandRequest>("remoteCommand.request");
+        typeInfo.RegisterResultTypes<RpcResult, RemoteCommandSubmissionResult>(
+            "remoteCommand.submission.result",
+            (
+                typeof(RemoteCommandSubmissionResult.Accepted),
+                "remoteCommand.submission.result.accepted"
+            ),
+            (typeof(RemoteCommandSubmissionResult.Failed), "remoteCommand.submission.result.failed")
         );
-
-        foreach (var jsonRegistration in jsonTypeInfoRegistrations)
-        {
-            jsonSerializerOptions.TypeInfoResolverChain.Add(
-                jsonRegistration.Resolver.WithAddedModifier(jsonRegistration.Configure)
-            );
-        }
-
-        return jsonSerializerOptions;
     }
 
     public static void RegisterRelayCommand<TCommand, TResult>(this JsonTypeInfo typeInfo)
