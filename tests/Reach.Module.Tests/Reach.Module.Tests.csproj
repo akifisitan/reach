@@ -9,4 +9,7 @@
     <ProjectReference Include="../../src/Reach.Module.Example.LogSearch/Reach.Module.Example.LogSearch.csproj" />
     <ProjectReference Include="../../src/Reach.Module.SoapSearch/Reach.Module.SoapSearch.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="SoapSearch/SanitizedSoapFixture.log.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -51,7 +51,7 @@ internal sealed class LocalRelayPoller
                     var delivery = enumerator.Current;
                     var command = delivery.Value;
 
-                    _logger.ZLogDebug($"Received command from local: {command}");
+                    _logger.ZLogDebug($"Received command {command.Id} from local");
 
                     if (!await EnqueueCommand(command, cancellationToken))
                     {
@@ -70,7 +70,9 @@ internal sealed class LocalRelayPoller
             }
             catch (Exception ex)
             {
-                _logger.ZLogWarning(ex, $"An error occurred while polling from local");
+                _logger.ZLogWarning(
+                    $"An error occurred while polling from local ({ex.GetType().Name})"
+                );
             }
 
             await Task.Delay(_polling.RelayRecoveryDelay(), cancellationToken);
@@ -105,7 +107,9 @@ internal sealed class LocalRelayPoller
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while queueing command {command.Id}");
+            _logger.ZLogError(
+                $"An error occurred while queueing command {command.Id} ({ex.GetType().Name})"
+            );
 
             return false;
         }
@@ -129,8 +133,7 @@ internal sealed class LocalRelayPoller
         catch (Exception ex)
         {
             _logger.ZLogError(
-                ex,
-                $"An error occurred while committing delivery {delivery.Value.Id}"
+                $"An error occurred while committing delivery {delivery.Value.Id} ({ex.GetType().Name})"
             );
 
             return false;

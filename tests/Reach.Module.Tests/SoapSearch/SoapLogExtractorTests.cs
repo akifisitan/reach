@@ -106,7 +106,9 @@ internal sealed class SoapLogExtractorTests
     {
         var result = await Extract(Event("target", "Servis cevap verdi:", Envelope("response")));
         await Assert.That(result.Request).IsNull();
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.NotFound);
+        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
+        await Assert.That(result.Response).IsNotNull();
+        await Assert.That(result.Errors.Any(x => x.Message.Contains("service request"))).IsTrue();
     }
 
     [Test]

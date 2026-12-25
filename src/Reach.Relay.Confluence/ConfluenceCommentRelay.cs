@@ -47,7 +47,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
     {
         var payload = _textEncoding.Encode(_payloadSerializer.Serialize(value));
 
-        _logger.ZLogTrace($"Sending payload from local to remote: {payload}");
+        _logger.ZLogTrace($"Sending command {value.Id} to remote");
 
         await CreateComment(payload, Options.LocalToRemotePageId, cancellationToken)
             .ConfigureAwait(false);
@@ -62,7 +62,7 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
     {
         var payload = _textEncoding.Encode(_payloadSerializer.Serialize(value));
 
-        _logger.ZLogTrace($"Sending payload from remote to local: {payload}");
+        _logger.ZLogTrace($"Sending result {value.CommandId} to local");
 
         await CreateComment(payload, Options.RemoteToLocalPageId, cancellationToken)
             .ConfigureAwait(false);
@@ -136,13 +136,14 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                 if (ex.IsAuthError())
                 {
                     _logger.ZLogError(
-                        ex,
-                        $"Confluence authentication or authorization failed. Restart the application to reconfigure the credential"
+                        $"Confluence authentication or authorization failed. Restart the application to reconfigure the credential ({ex.GetType().Name})"
                     );
                 }
                 else
                 {
-                    _logger.ZLogError(ex, $"An error occurred while polling Confluence comments");
+                    _logger.ZLogError(
+                        $"An error occurred while polling Confluence comments ({ex.GetType().Name})"
+                    );
                 }
 
                 var backoff =
@@ -188,7 +189,9 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                 }
                 catch (Exception ex)
                 {
-                    _logger.ZLogError(ex, $"Value cannot be deserialized, skipping value");
+                    _logger.ZLogError(
+                        $"Value cannot be deserialized, skipping value ({ex.GetType().Name})"
+                    );
 
                     await _cursorRepository
                         .Store(cursorName, cursorAfterComment, cancellationToken)
@@ -199,7 +202,9 @@ public sealed class ConfluenceCommentRelay : ILocalRelay, IRemoteRelay
                     continue;
                 }
 
-                _logger.ZLogTrace($"Received value: {command.ToString()}");
+                _logger.ZLogTrace(
+                    $"Received {command.GetType().Name} on page {pageId} at position {batchStart + i}"
+                );
 
                 yield return new(command, async ct =>
                 {

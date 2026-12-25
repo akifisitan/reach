@@ -51,7 +51,7 @@ internal sealed class RemoteRelayPoller
                     var delivery = enumerator.Current;
                     var result = delivery.Value;
 
-                    _logger.ZLogDebug($"Received result from remote: {result}");
+                    _logger.ZLogDebug($"Received result {result.CommandId} from remote");
 
                     if (!await EnqueueResult(result, cancellationToken).ConfigureAwait(false))
                     {
@@ -70,7 +70,9 @@ internal sealed class RemoteRelayPoller
             }
             catch (Exception ex)
             {
-                _logger.ZLogWarning(ex, $"An error occurred while polling from remote");
+                _logger.ZLogWarning(
+                    $"An error occurred while polling from remote ({ex.GetType().Name})"
+                );
             }
 
             await Task.Delay(_polling.RelayRecoveryDelay(), cancellationToken)
@@ -105,7 +107,9 @@ internal sealed class RemoteRelayPoller
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while queueing result {result.CommandId}");
+            _logger.ZLogError(
+                $"An error occurred while queueing result {result.CommandId} ({ex.GetType().Name})"
+            );
 
             return false;
         }
@@ -129,8 +133,7 @@ internal sealed class RemoteRelayPoller
         catch (Exception ex)
         {
             _logger.ZLogError(
-                ex,
-                $"An error occurred while committing delivery {delivery.Value.CommandId}"
+                $"An error occurred while committing delivery {delivery.Value.CommandId} ({ex.GetType().Name})"
             );
 
             return false;

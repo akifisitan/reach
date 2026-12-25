@@ -7,6 +7,8 @@ namespace Reach.Module.SoapSearch.Extraction;
 
 internal sealed partial class SoapLogExtractor
 {
+    private const string RequestMarker = "Servis request i aldı:";
+    private const string ResponseMarker = "Servis cevap verdi:";
     private readonly ISoapEnvelopeFormatter _formatter;
 
     public SoapLogExtractor(ISoapEnvelopeFormatter formatter)
@@ -14,32 +16,53 @@ internal sealed partial class SoapLogExtractor
         _formatter = formatter;
     }
 
-    private const string RequestMarker = "Servis request i aldı:";
-    private const string ResponseMarker = "Servis cevap verdi:";
-
     public Task<SoapSearchResult> Extract(
         TextReader reader,
         string siid,
         string source = "log",
         CancellationToken cancellationToken = default
-    ) => ExtractCore(reader, siid, source, null, false, cancellationToken);
+    ) =>
+        ExtractCore(
+            reader,
+            siid,
+            source,
+            null,
+            true,
+            SoapExtractionLimits.Default,
+            false,
+            cancellationToken
+        );
 
-    // Candidates belong to one server. Retain responses encountered before a
-    // request because discovery order need not match event order across rotations.
+    // Candidates belong to one server. Archive and rotation order can put a response first.
     public Task<SoapSearchResult> ExtractCandidates(
         TextReader reader,
         string siid,
         string source,
-        SoapSearchResult? previous = null,
-        CancellationToken cancellationToken = default
-    ) => ExtractCore(reader, siid, source, previous, true, cancellationToken);
+        SoapSearchResult? previous,
+        SoapExtractionLimits limits,
+        bool reportMissingSide,
+        bool windows1254,
+        CancellationToken cancellationToken
+    ) =>
+        ExtractCore(
+            reader,
+            siid,
+            source,
+            previous,
+            reportMissingSide,
+            limits,
+            windows1254,
+            cancellationToken
+        );
 
     private async Task<SoapSearchResult> ExtractCore(
         TextReader reader,
         string siid,
         string source,
         SoapSearchResult? previous,
-        bool includeUnpairedResponse,
+        bool reportMissingSide,
+        SoapExtractionLimits limits,
+        bool windows1254,
         CancellationToken cancellationToken
     )
     {
@@ -53,21 +76,37 @@ internal sealed partial class SoapLogExtractor
             return new(request, response, SoapSearchOutcome.Complete, errors);
         }
 
-        var eventText = new EnvelopeBuffer();
+        EnvelopeBuffer? eventText = null;
         var kind = EventKind.None;
         var lineNumber = 0;
         var eventLine = 0;
 
+        void ReportMalformed(string reason)
+        {
+            errors.Add(
+                new(
+                    source,
+                    $"Invalid or truncated {kind.ToString().ToLowerInvariant()} envelope: {reason}",
+                    eventLine
+                )
+            );
+            eventText = null;
+        }
+
         void FinishEvent()
         {
-            if (kind == EventKind.None)
+            if (eventText is null)
             {
                 return;
             }
 
             try
             {
-                var envelope = _formatter.Format(eventText.ToString(), requireSoapEnvelope: true);
+                var envelope = _formatter.Format(
+                    eventText.ToString(),
+                    requireSoapEnvelope: true,
+                    limits
+                );
                 if (kind == EventKind.Request)
                 {
                     request ??= envelope;
@@ -79,26 +118,34 @@ internal sealed partial class SoapLogExtractor
             }
             catch (XmlException ex)
             {
-                errors.Add(
-                    new(
-                        source,
-                        $"Invalid or truncated {kind.ToString().ToLowerInvariant()} envelope: {ex.Message}",
-                        eventLine
-                    )
-                );
+                ReportMalformed(ex.Message);
             }
 
-            eventText = new EnvelopeBuffer();
-            kind = EventKind.None;
+            eventText = null;
         }
 
         try
         {
-            await foreach (var line in ReadLines(reader, cancellationToken).ConfigureAwait(false))
+            // Leave space for the header and message prefix in addition to the envelope.
+            var maxLineLength = (int)Math.Min(int.MaxValue, (long)limits.EnvelopeCharacters + 4096);
+            await foreach (
+                var line in ReadLines(reader, maxLineLength, cancellationToken)
+                    .ConfigureAwait(false)
+            )
             {
                 lineNumber++;
-                var header = Header().Match(line);
-                if (header.Success)
+                var text = line.Text.Span;
+                if (windows1254)
+                {
+                    SoapLogEncoding.CheckWindows1254Evidence(text);
+                }
+
+                if (eventText is null && !text.Contains(siid, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (TryReadHeader(text, out var headerSiid, out var message))
                 {
                     FinishEvent();
                     if (request is not null && response is not null)
@@ -106,33 +153,48 @@ internal sealed partial class SoapLogExtractor
                         return new(request, response, SoapSearchOutcome.Complete, errors);
                     }
 
-                    if (!header.Groups["siid"].Value.Equals(siid, StringComparison.Ordinal))
+                    if (!headerSiid.SequenceEqual(siid))
                     {
                         continue;
                     }
 
-                    var message = line[header.Length..];
                     kind =
-                        message.StartsWith(RequestMarker, StringComparison.Ordinal)
-                        && request is null
+                        request is null
+                        && message.StartsWith(RequestMarker, StringComparison.Ordinal)
                             ? EventKind.Request
-                        : message.StartsWith(ResponseMarker, StringComparison.Ordinal)
-                        && response is null
-                        && (request is not null || includeUnpairedResponse)
+                        : response is null
+                        && message.StartsWith(ResponseMarker, StringComparison.Ordinal)
                             ? EventKind.Response
                         : EventKind.None;
+                    if (kind == EventKind.None)
+                    {
+                        continue;
+                    }
+
                     eventLine = lineNumber;
-                    if (kind != EventKind.None && eventText.Append(message))
+                    eventText = new EnvelopeBuffer(limits);
+                    text = message;
+                }
+
+                if (eventText is null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (eventText.Append(text))
                     {
                         FinishEvent();
+                    }
+                    else if (line.Truncated)
+                    {
+                        ReportMalformed("Log line character limit exceeded.");
                     }
                 }
-                else if (kind != EventKind.None)
+                catch (XmlException ex)
                 {
-                    if (eventText.Append(line))
-                    {
-                        FinishEvent();
-                    }
+                    ReportMalformed(ex.Message);
                 }
 
                 if (request is not null && response is not null)
@@ -146,64 +208,118 @@ internal sealed partial class SoapLogExtractor
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            // Preserve complete candidates already read before an I/O failure.
+            // Preserve candidates read before an I/O failure.
             FinishEvent();
             errors.Add(new(source, ex.Message, lineNumber));
         }
 
-        if (request is not null && response is null && !includeUnpairedResponse)
+        if (reportMissingSide)
         {
-            errors.Add(
-                new(source, "No complete service response after the request in this log file.")
-            );
+            if (request is not null && response is null)
+            {
+                errors.Add(new(source, "No complete service response in this log file."));
+            }
+            else if (request is null && response is not null)
+            {
+                errors.Add(new(source, "No complete service request in this log file."));
+            }
         }
 
-        var outcome = request is not null
-            ? response is not null
-                ? SoapSearchOutcome.Complete
-                : SoapSearchOutcome.Partial
-            : response is not null
-                ? SoapSearchOutcome.Partial
-                : errors.Count > 0
-                    ? SoapSearchOutcome.IncompleteSearch
-                    : SoapSearchOutcome.NotFound;
+        var outcome = (request, response) switch
+        {
+            (not null, not null) => SoapSearchOutcome.Complete,
+            (not null, _) or (_, not null) => SoapSearchOutcome.Partial,
+            _ when errors.Count > 0 => SoapSearchOutcome.IncompleteSearch,
+            _ => SoapSearchOutcome.NotFound,
+        };
         return new(request, response, outcome, errors);
     }
 
-    // ReadLineAsync discards line endings, which can be payload text. Retain them.
-    private static async IAsyncEnumerable<string> ReadLines(
+    internal static bool TryReadHeader(
+        ReadOnlySpan<char> line,
+        out ReadOnlySpan<char> siid,
+        out ReadOnlySpan<char> message
+    )
+    {
+        siid = [];
+        message = [];
+        var matches = Header().EnumerateMatches(line);
+        if (!matches.MoveNext())
+        {
+            return false;
+        }
+
+        message = line[matches.Current.Length..];
+        if (message.StartsWith("[", StringComparison.Ordinal))
+        {
+            var end = message.IndexOfAny(']', '\r', '\n');
+            if (end > 1 && message[end] == ']')
+            {
+                siid = message[1..end];
+                message = message[(end + 1)..];
+            }
+        }
+
+        return true;
+    }
+
+    // Most lines fit in the read buffer. Only lines spanning reads need a copy.
+    // The returned memory is valid until the reader advances.
+    private static async IAsyncEnumerable<LogLine> ReadLines(
         TextReader reader,
+        int maxLength,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
         var buffer = new char[8192];
-        var line = new StringBuilder();
-        var count = 0;
-        while (
-            (
-                count = await reader
-                    .ReadAsync(buffer.AsMemory(), cancellationToken)
-                    .ConfigureAwait(false)
-            ) > 0
-        )
+        var pending = new StringBuilder();
+        var truncated = false;
+        while (true)
         {
-            for (var i = 0; i < count; i++)
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = await reader
+                .ReadAsync(buffer.AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+            if (count == 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                line.Append(buffer[i]);
-                if (buffer[i] == '\n')
+                break;
+            }
+
+            var start = 0;
+            while (start < count)
+            {
+                var remaining = buffer.AsMemory(start, count - start);
+                var newline = remaining.Span.IndexOf('\n');
+                var length = newline >= 0 ? newline + 1 : remaining.Length;
+                var segment = remaining[..length];
+                if (newline >= 0 && pending.Length == 0 && !truncated)
                 {
-                    yield return line.ToString();
-                    line.Clear();
+                    yield return new(segment[..Math.Min(length, maxLength)], length > maxLength);
                 }
+                else
+                {
+                    var available = Math.Min(maxLength - pending.Length, length);
+                    pending.Append(segment.Span[..available]);
+                    truncated |= available < length;
+                    if (newline >= 0)
+                    {
+                        yield return new(pending.ToString().AsMemory(), truncated);
+                        pending.Clear();
+                        truncated = false;
+                    }
+                }
+
+                start += length;
             }
         }
 
-        if (line.Length > 0)
+        if (pending.Length > 0)
         {
-            yield return line.ToString();
+            yield return new(pending.ToString().AsMemory(), truncated);
         }
     }
+
+    private readonly record struct LogLine(ReadOnlyMemory<char> Text, bool Truncated);
 
     private enum EventKind
     {
@@ -213,7 +329,7 @@ internal sealed partial class SoapLogExtractor
     }
 
     [GeneratedRegex(
-        @"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}\]\[[^\]\r\n]*\]\[[^\]\r\n]*\]\[[^\]\r\n]*\] - (?:\[(?<siid>[^\]\r\n]+)\])?"
+        @"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}\]\[[^\]\r\n]*\]\[[^\]\r\n]*\]\[[^\]\r\n]*\] - "
     )]
     private static partial Regex Header();
 }

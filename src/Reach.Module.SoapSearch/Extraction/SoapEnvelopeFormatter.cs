@@ -8,20 +8,34 @@ namespace Reach.Module.SoapSearch.Extraction;
 // subsequent xmlns attributes. Never serialize an XML DOM back over the payload.
 internal interface ISoapEnvelopeFormatter
 {
-    string Format(string xml, bool requireSoapEnvelope = false);
+    string Format(
+        string xml,
+        bool requireSoapEnvelope = false,
+        SoapExtractionLimits? limits = null
+    );
 }
 
 internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
 {
-    public string Format(string xml, bool requireSoapEnvelope = false)
+    public string Format(
+        string xml,
+        bool requireSoapEnvelope = false,
+        SoapExtractionLimits? limits = null
+    )
     {
-        var preservedElements = Validate(xml, requireSoapEnvelope);
+        var bounds = limits ?? SoapExtractionLimits.Default;
+        if (xml.Length > bounds.EnvelopeCharacters)
+        {
+            throw new XmlException("Envelope character limit exceeded.");
+        }
+
+        var preservedElements = Validate(xml, requireSoapEnvelope, bounds.XmlDepth);
         var roots = new List<Node>();
         var stack = new Stack<Node>();
         var elementIndex = 0;
         foreach (var token in Tokens().Matches(xml).Cast<Match>())
         {
-            var text = token.Value;
+            var text = token.ValueSpan;
             if (text.StartsWith("</", StringComparison.Ordinal))
             {
                 var node = stack.Pop();
@@ -43,7 +57,7 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
             }
         }
 
-        var output = new StringBuilder();
+        var output = new FormattedEnvelope(bounds.FormattedCharacters);
         var newline = xml.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         foreach (var root in roots)
         {
@@ -63,7 +77,7 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
         return output.ToString();
     }
 
-    private static List<bool> Validate(string xml, bool requireSoapEnvelope)
+    private static List<bool> Validate(string xml, bool requireSoapEnvelope, int maxDepth)
     {
         using var input = new StringReader(xml);
         using var reader = XmlReader.Create(
@@ -76,6 +90,11 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
             if (reader.NodeType != XmlNodeType.Element)
             {
                 continue;
+            }
+
+            if (reader.Depth >= maxDepth)
+            {
+                throw new XmlException("XML depth limit exceeded.");
             }
 
             if (
@@ -103,7 +122,7 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
     private static void Write(
         Node node,
         string xml,
-        StringBuilder output,
+        FormattedEnvelope output,
         int depth,
         string newline
     )
@@ -124,23 +143,32 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
         }
 
         var opening = xml[node.Start..node.OpenEnd];
-        var attributeIndex = 0;
-        output.Append(
-            Attributes()
-                .Replace(opening, match =>
-                {
-                    var split =
-                        attributeIndex++ > 0
-                        && (
-                            match.Groups["name"].Value == "xmlns"
-                            || match
-                                .Groups["name"]
-                                .Value.StartsWith("xmlns:", StringComparison.Ordinal)
-                        );
-                    return (split ? newline + new string(' ', (depth + 1) * 4) : " ")
-                        + match.Groups["attribute"].Value;
-                })
-        );
+        var position = 0;
+        foreach (Match match in Attributes().Matches(opening))
+        {
+            output.Append(opening.AsSpan(position, match.Index - position));
+            var name = match.Groups["name"].ValueSpan;
+            if (
+                position > 0
+                && (
+                    name.SequenceEqual("xmlns")
+                    || name.StartsWith("xmlns:", StringComparison.Ordinal)
+                )
+            )
+            {
+                output.Append(newline);
+                output.Indent((depth + 1) * 4);
+            }
+            else
+            {
+                output.Indent(1);
+            }
+
+            output.Append(match.Groups["attribute"].ValueSpan);
+            position = match.Index + match.Length;
+        }
+
+        output.Append(opening.AsSpan(position));
 
         if (node.CloseStart == node.OpenEnd && node.End == node.OpenEnd)
         {
@@ -160,14 +188,49 @@ internal sealed partial class SoapEnvelopeFormatter : ISoapEnvelopeFormatter
                 continue;
             }
 
-            output.Append(newline).Append(' ', (depth + 1) * 4);
+            output.Append(newline);
+            output.Indent((depth + 1) * 4);
             Write(child, xml, output, depth + 1, newline);
         }
 
-        output
-            .Append(newline)
-            .Append(' ', depth * 4)
-            .Append(xml.AsSpan(node.CloseStart, node.End - node.CloseStart));
+        output.Append(newline);
+        output.Indent(depth * 4);
+        output.Append(xml.AsSpan(node.CloseStart, node.End - node.CloseStart));
+    }
+
+    private sealed class FormattedEnvelope
+    {
+        private readonly StringBuilder _text = new();
+        private readonly int _limit;
+
+        public FormattedEnvelope(int limit)
+        {
+            _limit = limit;
+        }
+
+        public int Length => _text.Length;
+
+        public void Append(ReadOnlySpan<char> value)
+        {
+            CheckLength(value.Length);
+            _text.Append(value);
+        }
+
+        public void Indent(int count)
+        {
+            CheckLength(count);
+            _text.Append(' ', count);
+        }
+
+        private void CheckLength(int length)
+        {
+            if (length > _limit - _text.Length)
+            {
+                throw new XmlException("Formatted envelope character limit exceeded.");
+            }
+        }
+
+        public override string ToString() => _text.ToString();
     }
 
     private static bool IsWhitespace(ReadOnlySpan<char> value)

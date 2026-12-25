@@ -1,0 +1,371 @@
+[2026-10-16 14:13:57,000][          10][INFO ][FixtureLogger            ] - [fixture-complete]Servis request i aldı: fixture-complete <ns1:Envelope xmlns:ns1="http://schemas.xmlsoap.org/soap/envelope/">
+  <ns1:Header>
+    <ns2:field1 ns3:type="FixtureType" xmlns:ns4="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns3="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns5="urn:example:fixture:1" xmlns:ns2="urn:example:fixture:2">
+<field2>Örnek içerik &amp; &#x41; İıçöğüş</field2>
+<field3>Örnek içerik &amp; &#x41; İıçöğüş</field3>
+<field4>Örnek içerik &amp; &#x41; İıçöğüş</field4>
+<field5>
+<field6>
+<field7>Örnek içerik &amp; &#x41; İıçöğüş</field7></field6></field5>
+<field8>Örnek içerik &amp; &#x41; İıçöğüş</field8></ns2:field1>
+    <ns6:field9 xmlns:ns4="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns6="urn:example:fixture:2">
+<field10>Örnek içerik &amp; &#x41; İıçöğüş</field10>
+<field11>Örnek içerik &amp; &#x41; İıçöğüş</field11>
+<field12>Örnek içerik &amp; &#x41; İıçöğüş</field12>
+<field13>Örnek içerik &amp; &#x41; İıçöğüş</field13>
+<field14>Örnek içerik &amp; &#x41; İıçöğüş</field14></ns6:field9>
+    <ns7:field15 ns1:mustUnderstand="false" xmlns:ns4="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns7="urn:example:fixture:3">
+<ns7:field16 ns8:field17="fixture-value" field18="fixture-value" field19="fixture-value" xmlns:ns9="urn:example:fixture:4" xmlns:ns8="urn:example:fixture:5">Örnek içerik &amp; &#x41; İıçöğüş</ns7:field16></ns7:field15>
+    <field20 ns1:mustUnderstand="false" xmlns="urn:example:fixture:6">Örnek içerik &amp; &#x41; İıçöğüş</field20>
+    <field21 ns1:mustUnderstand="false" xmlns="urn:example:fixture:6">Örnek içerik &amp; &#x41; İıçöğüş</field21>
+  </ns1:Header>
+  <ns4:Body xmlns:ns4="http://schemas.xmlsoap.org/soap/envelope/">
+<ns10:field22 xmlns:ns11="urn:example:fixture:7" xmlns:ns12="urn:example:fixture:8" xmlns:ns10="urn:example:fixture:9" xmlns:ns13="urn:example:fixture:10">
+<ns10:field23>
+<ns12:field24 ns3:type="FixtureType" xmlns:ns3="http://www.w3.org/2001/XMLSchema-instance">
+<ns11:field25>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field25>
+<ns11:field26>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field26>
+<ns11:field27>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field27>
+<ns11:field28>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field28></ns12:field24>
+<ns12:field29>
+<ns11:field26>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field26>
+<ns11:field30>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field30>
+<ns11:field31>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field31></ns12:field29>
+<ns12:field32 ns3:type="FixtureType" xmlns:ns3="http://www.w3.org/2001/XMLSchema-instance">
+<ns11:field25>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field25>
+<ns11:field26>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field26>
+<ns11:field33>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field33>
+<ns11:field27>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field27>
+<ns11:field28>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field28></ns12:field32>
+<ns12:field34>
+<ns11:field35>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field35>
+<ns11:field36>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field36>
+<ns11:field26>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field26>
+<ns11:field30>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field30>
+<ns11:field31>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field31></ns12:field34>
+<ns12:field37>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field37>
+<ns12:field38>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field38>
+<ns12:field39>
+<ns12:field40>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field40>
+<ns12:field41>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field41>
+<ns12:field42>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field42>
+<ns12:field43>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field43>
+<ns12:field44>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field44></ns12:field39>
+<ns12:field45>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field45>
+<ns12:field46>
+<ns11:field27>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field27>
+<ns11:field47>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field47></ns12:field46>
+<ns12:field48 ns3:type="FixtureType" xmlns:ns3="http://www.w3.org/2001/XMLSchema-instance">
+<ns11:field49>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field49>
+<ns11:field50>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field50>
+<ns11:field51>Örnek içerik &amp; &#x41; İıçöğüş</ns11:field51></ns12:field48>
+<ns12:field52>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field52>
+<ns12:field53>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field53>
+<ns12:field54>
+<ns12:field55>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field55>
+<ns12:field56>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field56>
+<ns12:field57>Örnek içerik &amp; &#x41; İıçöğüş</ns12:field57></ns12:field54></ns10:field23></ns10:field22></ns4:Body>
+</ns1:Envelope>
+[2026-10-16 14:13:57,001][          10][INFO ][FixtureLogger            ] - [fixture-complete]Client request i göndermeden önce: Url:https://example.test/service <ns14:Envelope xmlns:ns14="http://schemas.xmlsoap.org/soap/envelope/">
+  <ns14:Header>
+    <field21 ns14:mustUnderstand="false" xmlns="urn:example:fixture:6">Örnek içerik &amp; &#x41; İıçöğüş</field21>
+    <field58 xmlns:ns15="http://www.w3.org/2001/XMLSchema-instance" ns15:type="FixtureType" xmlns="urn:example:fixture:2">
+      <field2 xmlns="">Örnek içerik &amp; &#x41; İıçöğüş</field2>
+      <field3 xmlns="">Örnek içerik &amp; &#x41; İıçöğüş</field3>
+      <field4 xmlns="">Örnek içerik &amp; &#x41; İıçöğüş</field4>
+      <field5 xmlns="">
+        <field6>
+          <field7>Örnek içerik &amp; &#x41; İıçöğüş</field7>
+        </field6>
+      </field5>
+      <field8 xmlns="">Örnek içerik &amp; &#x41; İıçöğüş</field8>
+    </field58>
+
+Örnek içerik &amp; &#x41; İıçöğüş
+
+[2026-10-16 14:13:57,002][          10][INFO ][FixtureLogger            ] - [fixture-complete]Servis cevap verdi: <ns14:Envelope xmlns:ns14="http://schemas.xmlsoap.org/soap/envelope/">
+  <ns14:Header>
+    <field21 ns14:mustUnderstand="false" xmlns="urn:example:fixture:6">Örnek içerik &amp; &#x41; İıçöğüş</field21>
+  </ns14:Header>
+  <ns14:Body>
+    <field59 xmlns="urn:example:fixture:9">
+      <field60>Örnek içerik &amp; &#x41; İıçöğüş</field60>
+      <field61 xmlns:ns16="urn:example:fixture:10" xmlns:ns15="http://www.w3.org/2001/XMLSchema-instance"/>
+      <field62 xmlns:ns16="urn:example:fixture:8" xmlns:ns15="http://www.w3.org/2001/XMLSchema-instance">
+        <ns16:field63>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field63>
+        <ns16:field64>
+          <ns16:field65 xmlns:ns17="urn:example:fixture:7" ns15:type="FixtureType">
+            <ns17:field66>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field66>
+            <ns17:field67>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field67>
+            <ns17:field68>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field68>
+            <ns17:field69 ns15:nil="false"/>
+            <ns17:field70>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field70>
+            <ns17:field71>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field71>
+            <ns17:field72>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field72>
+            <ns17:field73 ns15:nil="false"/>
+            <ns17:field74 ns15:nil="false"/>
+            <ns17:field75>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field75>
+          </ns16:field65>
+          <ns16:field76 xmlns:ns17="urn:example:fixture:7">
+            <ns17:field77 ns15:nil="false"/>
+            <ns17:field78 ns15:nil="false"/>
+            <ns17:field79>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field79>
+            <ns17:field80 ns15:nil="false"/>
+            <ns17:field81 ns15:nil="false"/>
+            <ns17:field82 ns15:nil="false"/>
+            <ns17:field83>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field83>
+            <ns17:field67>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field67>
+            <ns17:field84>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field84>
+            <ns17:field85>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field85>
+            <ns17:field86 ns15:nil="false"/>
+            <ns17:field87 ns15:nil="false"/>
+          </ns16:field76>
+          <ns16:field88>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field88>
+          <ns16:field89 xmlns:ns17="urn:example:fixture:7" ns15:type="FixtureType">
+            <ns17:field66>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field66>
+            <ns17:field67>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field67>
+            <ns17:field68>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field68>
+            <ns17:field69>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field69>
+            <ns17:field70>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field70>
+            <ns17:field71>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field71>
+            <ns17:field72>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field72>
+            <ns17:field73>
+              <ns17:field90>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field90>
+              <ns17:field91>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field91>
+              <ns17:field92>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field92>
+              <ns17:field93>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field93>
+              <ns17:field94>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field94>
+              <ns17:field95>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field95>
+              <ns17:field96>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field96>
+            </ns17:field73>
+            <ns17:field74>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field74>
+            <ns17:field75>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field75>
+          </ns16:field89>
+          <ns16:field97 xmlns:ns17="urn:example:fixture:7">
+            <ns17:field77>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field77>
+            <ns17:field78>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field78>
+            <ns17:field79>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field79>
+            <ns17:field80>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field80>
+            <ns17:field81>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field81>
+            <ns17:field82>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field82>
+            <ns17:field83>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field83>
+            <ns17:field67>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field67>
+            <ns17:field84>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field84>
+            <ns17:field85>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field85>
+            <ns17:field86 ns15:nil="false"/>
+            <ns17:field87 ns15:nil="false"/>
+          </ns16:field97>
+          <ns16:field98>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field98>
+          <ns16:field99>
+            <ns16:field100 xmlns:ns18="urn:example:fixture:7">
+              <ns18:field101>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field101>
+              <ns18:field106>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field106>
+              <ns18:field107>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field107>
+              <ns18:field108>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field108>
+              <ns18:field109 ns15:nil="false"/>
+              <ns18:field110 ns15:type="FixtureType">
+                <ns18:field111>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field111>
+                <ns18:field112>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field112>
+                <ns18:field113>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field113>
+                <ns18:field114>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field114>
+                <ns18:field115>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field115>
+                <ns18:field116>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field116>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field117>
+                  <ns18:field118>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field118>
+                  <ns18:field119>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field119>
+                  <ns18:field120>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field120>
+                  <ns18:field121>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field121>
+                  <ns18:field122>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field122>
+                  <ns18:field123>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field123>
+                  <ns18:field124>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field124>
+                </ns18:field117>
+                <ns18:field125>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field125>
+                <ns18:field126>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field126>
+              </ns18:field110>
+              <ns18:field127>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field127>
+              <ns18:field128 ns15:nil="false"/>
+              <ns18:field129>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field129>
+              <ns18:field130>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field130>
+              <ns18:field131>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field131>
+              <ns18:field132>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field132>
+            </ns16:field100>
+            <ns16:field133>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field133>
+            <ns16:field134 xmlns:ns18="urn:example:fixture:7">
+              <ns18:field101>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field101>
+              <ns18:field106>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field106>
+              <ns18:field107>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field107>
+              <ns18:field108>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field108>
+              <ns18:field109 ns15:nil="false"/>
+              <ns18:field110 ns15:type="FixtureType">
+                <ns18:field111>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field111>
+                <ns18:field112>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field112>
+                <ns18:field113>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field113>
+                <ns18:field114>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field114>
+                <ns18:field115>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field115>
+                <ns18:field116>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field116>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field117>
+                  <ns18:field118>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field118>
+                  <ns18:field119>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field119>
+                  <ns18:field120>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field120>
+                  <ns18:field121>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field121>
+                  <ns18:field122>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field122>
+                  <ns18:field123>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field123>
+                  <ns18:field124>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field124>
+                </ns18:field117>
+                <ns18:field125>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field125>
+                <ns18:field126>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field126>
+              </ns18:field110>
+              <ns18:field127>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field127>
+              <ns18:field128 ns15:nil="false"/>
+              <ns18:field129>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field129>
+              <ns18:field130>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field130>
+              <ns18:field131>
+                <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+                <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+                <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+                <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+              </ns18:field131>
+              <ns18:field132>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field132>
+            </ns16:field134>
+          </ns16:field99>
+          <ns16:field135>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field135>
+          <ns16:field136 ns15:nil="false"/>
+          <ns16:field137 ns15:nil="false"/>
+          <ns16:field138>
+            <ns16:field139>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field139>
+            <ns16:field140>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field140>
+            <ns16:field141>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field141>
+            <ns16:field142>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field142>
+            <ns16:field143>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field143>
+            <ns16:field144>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field144>
+            <ns16:field145>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field145>
+          </ns16:field138>
+          <ns16:field146>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field146>
+          <ns16:field147 xmlns:ns17="urn:example:fixture:7">
+            <ns17:field72>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field72>
+            <ns17:field148>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field148>
+            <ns17:field149>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field149>
+            <ns17:field150>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field150>
+          </ns16:field147>
+          <ns16:field151 xmlns:ns17="urn:example:fixture:7" ns15:type="FixtureType">
+            <ns17:field152>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field152>
+            <ns17:field153>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field153>
+            <ns17:field154>Örnek içerik &amp; &#x41; İıçöğüş</ns17:field154>
+            <ns17:field155 ns15:nil="false"/>
+          </ns16:field151>
+          <ns16:field156>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field156>
+          <ns16:field157>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field157>
+          <ns16:field158>
+            <ns16:field159>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field159>
+            <ns16:field160 ns15:nil="false"/>
+            <ns16:field161>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field161>
+            <ns16:field162>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field162>
+          </ns16:field158>
+          <ns16:field163>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field163>
+          <ns16:field164 ns15:nil="false"/>
+          <ns16:field165 ns15:nil="false"/>
+          <ns16:field166>
+            <ns16:field167>
+              <ns16:field168>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field168>
+              <ns16:field169>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field169>
+              <ns16:field170>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field170>
+              <ns16:field171>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field171>
+            </ns16:field167>
+          </ns16:field166>
+          <ns16:field172>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field172>
+        </ns16:field64>
+        <ns16:field173>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field173>
+        <ns16:field174>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field174>
+        <ns16:field175>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field175>
+        <ns16:field176>
+          <ns16:field177>
+            <ns16:field98 ns15:nil="false"/>
+            <ns16:field178 xmlns:ns18="urn:example:fixture:7" ns15:nil="false"/>
+            <ns16:field179>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field179>
+            <ns16:field174>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field174>
+            <ns16:field146>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field146>
+            <ns16:field147 xmlns:ns18="urn:example:fixture:7">
+              <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+              <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+              <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+              <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+            </ns16:field147>
+            <ns16:field180 xmlns:ns18="urn:example:fixture:7">
+              <ns18:field102>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field102>
+              <ns18:field103>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field103>
+              <ns18:field104>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field104>
+              <ns18:field105>Örnek içerik &amp; &#x41; İıçöğüş</ns18:field105>
+            </ns16:field180>
+            <ns16:field133>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field133>
+            <ns16:field181 ns15:nil="false"/>
+            <ns16:field182 ns15:nil="false"/>
+            <ns16:field183>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field183>
+            <ns16:field184>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field184>
+            <ns16:field185>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field185>
+          </ns16:field177>
+        </ns16:field176>
+        <ns16:field184>Örnek içerik &amp; &#x41; İıçöğüş</ns16:field184>
+      </field62>
+    </field59>
+  </ns14:Body>
+</ns14:Envelope>
+[2026-10-16 14:13:57,003][          10][INFO ][FixtureLogger            ] - [fixture-truncated]Servis request i aldı: fixture-truncated <ns1:Envelope xmlns:ns1="http://schemas.xmlsoap.org/soap/envelope/">
+  <ns1:Header>
+    <ns2:field1 ns3:type="FixtureType" xmlns:ns14="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns3="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns5="urn:example:fixture:1" xmlns:ns2="urn:example:fixture:2">
+<field2>Örnek içerik &amp; &#x41; İıçöğüş</field2>
+<field3>Örnek içerik &amp; &#x41; İıçöğüş</field3>
+<field4>Örnek içerik &amp; &#x41; İıçöğüş</field4>
+<field5>
+<field6>
+<field7>Örnek içerik &amp; &#x41; İıçöğüş</field7>
+<field186>Örnek içerik &amp; &#x41; İıçöğüş</field186>
+<field187>Örnek içerik &amp; &#x41; İıçöğüş</field187></field6></field5>
+<field8>Örnek içerik &amp; &#x41; İıçöğüş</field8>
+<field188/>
+<field189/>
+<field190/>
+<field191>Örnek içerik &amp; &#x41; İıçöğüş</field191>
+<field192>Örnek içerik &amp; &#x41; İıçöğüş</field192>
+<field193>Örnek içerik &amp; &#x41; İıçöğüş</field193>
+<field194>Örnek içerik &amp; &#x41; İıçöğüş</field194>
+<field195/>
+
+
+Örnek içerik &amp; &#x41; İıçöğüş

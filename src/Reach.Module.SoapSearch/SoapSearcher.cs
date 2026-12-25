@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Reach.Module.SoapSearch.Discovery;
@@ -22,32 +23,46 @@ internal sealed class SoapSearcher
         CancellationToken cancellationToken = default
     )
     {
-        request.Validate();
         cancellationToken.ThrowIfCancellationRequested();
-        var settings = _options.Value;
+        try
+        {
+            request.Validate();
+        }
+        catch (ArgumentException ex)
+        {
+            throw new SoapSearchConfigurationException(ex.Message);
+        }
+
+        var settings = GetSettings();
+        var limits = settings.GetExtractionLimits();
+        var encoding = GetEncodingMode(settings, request.Application);
         var errors = new List<SoapSearchError>();
-        List<WinApplicationMetadata>? applications = null;
+        var metadataPath = GetFullPath(settings.MetadataFilePath);
+        List<WinApplicationMetadata> applications;
         try
         {
             applications = await CachedMetadataLoader
-                .Load(settings.MetadataFilePath, cancellationToken)
+                .Load(metadataPath, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (Exception ex)
-            when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
+        {
+            throw new SoapSearchConfigurationException("The SOAP metadata file is invalid.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new(
                 null,
                 null,
                 SoapSearchOutcome.IncompleteSearch,
-                [new(settings.MetadataFilePath, ex.Message)]
+                [new(metadataPath, ex.Message)]
             );
         }
 
         var metadata = applications.FirstOrDefault(x =>
             x.Name.Equals(request.Application, StringComparison.OrdinalIgnoreCase)
         )
-            ?? throw new ArgumentException(
+            ?? throw new SoapSearchConfigurationException(
                 $"Application '{request.Application}' was not found in the metadata file."
             );
         if (
@@ -56,52 +71,61 @@ internal sealed class SoapSearcher
             )
         )
         {
-            throw new ArgumentException("Selected servers must belong to the application.");
+            throw new SoapSearchConfigurationException(
+                "Selected servers must belong to the application."
+            );
+        }
+
+        if (
+            request.Strategy != SoapSearchStrategy.Archive
+            && string.IsNullOrWhiteSpace(settings.LiveServerBasePath)
+        )
+        {
+            throw new SoapSearchConfigurationException("LiveServerBasePath is not configured.");
+        }
+
+        if (
+            request.Strategy != SoapSearchStrategy.Live
+            && (
+                string.IsNullOrWhiteSpace(settings.ArchiveServerBasePath)
+                || string.IsNullOrWhiteSpace(metadata.ArchiveDirectoryName)
+            )
+        )
+        {
+            throw new SoapSearchConfigurationException(
+                "Archive root or application archive directory is not configured."
+            );
+        }
+
+        if (settings.CreationTimeBufferInSeconds < 0 || settings.ZipCreationTimeBufferInSeconds < 0)
+        {
+            throw new SoapSearchConfigurationException(
+                "SOAP log time buffers must be nonnegative."
+            );
         }
 
         var paths = new WinApplicationPathProvider(settings);
         var enumerator = new WinFileEnumerator(settings);
+        (string Server, SoapSearchResult Match)? responseOnly = null;
         foreach (var server in request.Servers)
         {
             SoapSearchResult? match = null;
             var roots = new List<string>();
             if (request.Strategy != SoapSearchStrategy.Archive)
             {
-                if (string.IsNullOrWhiteSpace(settings.LiveServerBasePath))
-                {
-                    errors.Add(new(server, "LiveServerBasePath is not configured."));
-                }
-                else
-                {
-                    roots.Add(paths.GetLiveServerLogPath(metadata, server));
-                }
+                roots.Add(paths.GetLiveServerLogPath(metadata, server));
             }
 
             if (request.Strategy != SoapSearchStrategy.Live)
             {
-                if (
-                    string.IsNullOrWhiteSpace(settings.ArchiveServerBasePath)
-                    || string.IsNullOrWhiteSpace(metadata.ArchiveDirectoryName)
-                )
-                {
-                    errors.Add(
-                        new(
-                            server,
-                            "Archive root or application archive directory is not configured."
-                        )
-                    );
-                }
-                else
-                {
-                    roots.Add(paths.GetArchiveServerLogPath(metadata, server));
-                }
+                roots.Add(paths.GetArchiveServerLogPath(metadata, server));
             }
 
             foreach (var root in roots)
             {
                 foreach (
                     var file in enumerator.GetFiles(
-                        root,
+                        GetFullPath(root),
                         request.StartTime,
                         request.EndTime,
                         errors,
@@ -118,14 +142,19 @@ internal sealed class SoapSearcher
                                     request,
                                     enumerator,
                                     match,
+                                    limits,
+                                    encoding,
                                     cancellationToken
                                 )
                                 .ConfigureAwait(false)
-                            : await ReadFile(
+                            : await ReadLog(
                                     file.FilePath,
+                                    _ => new(OpenFile(file.FilePath)),
                                     request.Siid,
                                     match,
-                                    true,
+                                    limits,
+                                    encoding,
+                                    false,
                                     cancellationToken
                                 )
                                 .ConfigureAwait(false);
@@ -158,6 +187,17 @@ internal sealed class SoapSearcher
                 );
                 return match with { Outcome = SoapSearchOutcome.Partial, Errors = errors };
             }
+
+            if (match?.Response is not null)
+            {
+                responseOnly ??= (server, match);
+            }
+        }
+
+        if (responseOnly is { } fallback)
+        {
+            errors.Add(new(fallback.Server, "No complete service request on the response server."));
+            return fallback.Match with { Outcome = SoapSearchOutcome.Partial, Errors = errors };
         }
 
         return new(
@@ -172,17 +212,81 @@ internal sealed class SoapSearcher
         string path,
         string siid,
         CancellationToken cancellationToken = default
-    ) => ReadFile(path, siid, null, false, cancellationToken);
+    ) =>
+        ReadLog(
+            path,
+            _ => new(OpenFile(path)),
+            siid,
+            null,
+            GetSettings().GetExtractionLimits(),
+            SoapLogEncodingMode.Auto,
+            true,
+            cancellationToken
+        );
 
-    private async Task<SoapSearchResult> ReadFile(
-        string path,
+    private async Task<SoapSearchResult> ReadLog(
+        string source,
+        Func<CancellationToken, ValueTask<Stream>> open,
         string siid,
         SoapSearchResult? previous,
-        bool includeUnpairedResponse,
+        SoapExtractionLimits limits,
+        SoapLogEncodingMode encoding,
+        bool reportMissingSide,
         CancellationToken cancellationToken
     )
     {
-        var stream = new FileStream(
+        async Task<SoapSearchResult> Read(bool windows1254)
+        {
+            var stream = await open(cancellationToken).ConfigureAwait(false);
+            await using var streamScope = stream.ConfigureAwait(false);
+            using var reader = new SoapLogReader(stream, windows1254);
+            return await _extractor
+                .ExtractCandidates(
+                    reader,
+                    siid,
+                    source,
+                    previous,
+                    limits,
+                    reportMissingSide,
+                    windows1254,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+        }
+
+        try
+        {
+            try
+            {
+                return await Read(encoding == SoapLogEncodingMode.Windows1254)
+                    .ConfigureAwait(false);
+            }
+            catch (DecoderFallbackException) when (encoding == SoapLogEncodingMode.Auto)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return await Read(windows1254: true).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is SoapLogEncodingException or DecoderFallbackException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var message =
+                ex is SoapLogEncodingException
+                    ? ex.Message
+                    : $"Invalid log bytes for the {encoding} encoding setting.";
+            return new(
+                previous?.Request,
+                previous?.Response,
+                previous?.Outcome == SoapSearchOutcome.Partial
+                    ? SoapSearchOutcome.Partial
+                    : SoapSearchOutcome.IncompleteSearch,
+                [new(source, message)]
+            );
+        }
+    }
+
+    private static Stream OpenFile(string path) =>
+        new FileStream(
             path,
             FileMode.Open,
             FileAccess.Read,
@@ -190,20 +294,14 @@ internal sealed class SoapSearcher
             4096,
             FileOptions.Asynchronous | FileOptions.SequentialScan
         );
-        await using var streamScope = stream.ConfigureAwait(false);
-        using var reader = new StreamReader(stream, leaveOpen: true);
-        return includeUnpairedResponse
-            ? await _extractor
-                .ExtractCandidates(reader, siid, path, previous, cancellationToken)
-                .ConfigureAwait(false)
-            : await _extractor.Extract(reader, siid, path, cancellationToken).ConfigureAwait(false);
-    }
 
     private async Task<SoapSearchResult> SearchZip(
         string path,
         SoapSearchRequest request,
         WinFileEnumerator enumerator,
         SoapSearchResult? previous,
+        SoapExtractionLimits limits,
+        SoapLogEncodingMode encoding,
         CancellationToken cancellationToken
     )
     {
@@ -223,11 +321,16 @@ internal sealed class SoapSearcher
             var source = $"{path}!{entry.FullName}";
             try
             {
-                var stream = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
-                await using var streamScope = stream.ConfigureAwait(false);
-                using var reader = new StreamReader(stream, leaveOpen: true);
-                var result = await _extractor
-                    .ExtractCandidates(reader, request.Siid, source, match, cancellationToken)
+                var result = await ReadLog(
+                        source,
+                        async ct => await entry.OpenAsync(ct).ConfigureAwait(false),
+                        request.Siid,
+                        match,
+                        limits,
+                        encoding,
+                        false,
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 errors.AddRange(result.Errors);
                 match = result;
@@ -254,5 +357,60 @@ internal sealed class SoapSearcher
                 errors.Count > 0 ? SoapSearchOutcome.IncompleteSearch : SoapSearchOutcome.NotFound,
                 errors
             );
+    }
+
+    private SoapSearchOptions GetSettings()
+    {
+        try
+        {
+            var settings = _options.Value;
+            if (string.IsNullOrWhiteSpace(settings.MetadataFilePath))
+            {
+                throw new SoapSearchConfigurationException("MetadataFilePath is not configured.");
+            }
+
+            return settings;
+        }
+        catch (Exception ex)
+            when (ex is InvalidOperationException or NotSupportedException
+                || ex is ArgumentException and not SoapSearchConfigurationException
+            )
+        {
+            throw new SoapSearchConfigurationException("SOAP search settings are invalid.");
+        }
+    }
+
+    private static string GetFullPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception ex)
+            when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new SoapSearchConfigurationException("The configured SOAP log path is invalid.");
+        }
+    }
+
+    private static SoapLogEncodingMode GetEncodingMode(
+        SoapSearchOptions settings,
+        string application
+    )
+    {
+        var configured = settings
+            .ApplicationEncodings.FirstOrDefault(x =>
+                x.Key.Equals(application, StringComparison.OrdinalIgnoreCase)
+            )
+            .Value;
+        return configured?.Trim().ToUpperInvariant() switch
+        {
+            null or "AUTO" => SoapLogEncodingMode.Auto,
+            "UTF-8" or "UTF8" => SoapLogEncodingMode.Utf8,
+            "WINDOWS-1254" or "CP1254" => SoapLogEncodingMode.Windows1254,
+            _ => throw new SoapSearchConfigurationException(
+                "SOAP log encoding must be Auto, UTF-8 or Windows-1254."
+            ),
+        };
     }
 }

@@ -13,9 +13,23 @@ internal sealed class SoapSearchCommandHandler
     protected override async Task<SoapSearchCommandResult> Handle(
         SoapSearchCommand command,
         CancellationToken cancellationToken
-    ) =>
-        new(
-            command.Id,
-            await _searcher.Search(command.Request, cancellationToken).ConfigureAwait(false)
-        );
+    )
+    {
+        try
+        {
+            return new(
+                command.Id,
+                await _searcher.Search(command.Request, cancellationToken).ConfigureAwait(false)
+            );
+        }
+        catch (SoapSearchConfigurationException ex)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(
+                command.Id,
+                new(null, null, SoapSearchOutcome.IncompleteSearch, []),
+                ex.Message
+            );
+        }
+    }
 }

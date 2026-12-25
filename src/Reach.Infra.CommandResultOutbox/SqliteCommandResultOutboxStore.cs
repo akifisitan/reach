@@ -184,13 +184,14 @@ public sealed class SqliteCommandResultOutboxStore : ICommandResultOutboxStore
                 $"""
                 UPDATE {_sqliteOptions.TableName}
                 SET status = $Status, posted_time = $PostedTime, next_try_time = NULL
-                WHERE command_id = $CommandId
+                WHERE command_id = $CommandId AND status = $Processing
                 """,
                 new
                 {
                     CommandId = commandId,
                     Status = CommandResultOutboxStatus.Posted,
                     PostedTime = DateTimeOffset.Now.ToIsoString(),
+                    Processing = CommandResultOutboxStatus.Processing,
                 }
             )
             .ConfigureAwait(false);
@@ -226,12 +227,13 @@ public sealed class SqliteCommandResultOutboxStore : ICommandResultOutboxStore
                 $"""
                 UPDATE {_sqliteOptions.TableName}
                 SET status = $Status, next_try_time = $NextTryTime
-                WHERE command_id = $CommandId
+                WHERE command_id = $CommandId AND status = $Processing
                 """,
                 new
                 {
                     CommandId = commandId,
                     Status = CommandResultOutboxStatus.Pending,
+                    Processing = CommandResultOutboxStatus.Processing,
                     NextTryTime = DateTimeOffset.Now.Add(retryDelay).ToIsoString(),
                 }
             )

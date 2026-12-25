@@ -77,7 +77,9 @@ internal sealed class CommandQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while picking from the queue");
+            _logger.ZLogError(
+                $"An error occurred while picking from the queue ({ex.GetType().Name})"
+            );
 
             await Task.Delay(_polling.ErrorDelay(), cancellationToken);
 
@@ -104,7 +106,9 @@ internal sealed class CommandQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogWarning(ex, $"An error occurred while handling command {command.Id}");
+            _logger.ZLogWarning(
+                $"An error occurred while handling command {command.Id} ({ex.GetType().Name})"
+            );
 
             return null;
         }
@@ -147,7 +151,9 @@ internal sealed class CommandQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while updating command {command.Id}");
+            _logger.ZLogError(
+                $"An error occurred while updating command {command.Id} ({ex.GetType().Name})"
+            );
         }
     }
 }

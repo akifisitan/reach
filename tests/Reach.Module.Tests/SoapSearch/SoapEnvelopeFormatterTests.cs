@@ -1,4 +1,5 @@
 using System.Xml;
+using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Extraction;
 
 namespace Reach.Module.Tests.SoapSearch;
@@ -6,6 +7,18 @@ namespace Reach.Module.Tests.SoapSearch;
 internal sealed class SoapEnvelopeFormatterTests
 {
     private readonly ISoapEnvelopeFormatter _formatter = new SoapEnvelopeFormatter();
+
+    [Test]
+    public async Task CountsEmptyElementsTowardConfiguredDepth()
+    {
+        var limits = SoapExtractionLimits.Default with { XmlDepth = 2 };
+        await Assert
+            .That(_formatter.Format("<root><leaf/></root>", limits: limits))
+            .Contains("<leaf/>");
+        await Assert
+            .That(() => _formatter.Format("<root><child><leaf/></child></root>", limits: limits))
+            .Throws<XmlException>();
+    }
 
     [Test]
     public async Task UsesXmlToolsNamespaceLayoutWithoutRewritingTags()

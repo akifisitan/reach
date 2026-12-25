@@ -116,7 +116,9 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
             }
             catch (InvalidOperationException ex)
             {
-                _logger.ZLogError($"{ex.Message}. Resetting cursor");
+                _logger.ZLogError(
+                    $"Relay file position is invalid ({ex.GetType().Name}). Resetting cursor"
+                );
 
                 await _cursorRepository
                     .Store(cursorName, defaultCursor, cancellationToken)
@@ -128,7 +130,7 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
             }
             catch (Exception ex)
             {
-                _logger.ZLogError(ex, $"An error occurred");
+                _logger.ZLogError($"An error occurred ({ex.GetType().Name})");
 
                 await Task.Delay(pollDelayMs, cancellationToken).ConfigureAwait(false);
 
@@ -175,7 +177,9 @@ public sealed class LocalFileRelay : ILocalRelay, IRemoteRelay
                 }
                 catch (Exception ex)
                 {
-                    _logger.ZLogError(ex, $"An error occurred");
+                    _logger.ZLogError(
+                        $"Could not decode relay entry {commentId} ({ex.GetType().Name})"
+                    );
 
                     var skippedCursor = new LocalFileCursor(
                         baseIndex + i + 1,

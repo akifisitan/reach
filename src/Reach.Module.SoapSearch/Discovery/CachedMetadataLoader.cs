@@ -27,10 +27,16 @@ internal static class CachedMetadataLoader
     )
     {
         var content = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(
+        var applications = JsonSerializer.Deserialize(
             content,
             MetadataJsonContext.Default.ListWinApplicationMetadata
         ) ?? throw new JsonException("The metadata file must contain an application array.");
+        if (applications.Any(application => application is null))
+        {
+            throw new JsonException("The metadata file contains a null application.");
+        }
+
+        return applications;
     }
 }
 

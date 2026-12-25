@@ -47,6 +47,12 @@ internal enum SoapSearchOutcome
 
 internal sealed record SoapSearchError(string Source, string Message, int? LineNumber = null);
 
+internal sealed class SoapSearchConfigurationException : ArgumentException
+{
+    public SoapSearchConfigurationException(string message)
+        : base(message) { }
+}
+
 internal sealed record SoapSearchResult(
     string? Request,
     string? Response,

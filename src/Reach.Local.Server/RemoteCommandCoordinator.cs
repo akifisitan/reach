@@ -72,7 +72,9 @@ internal sealed class RemoteCommandCoordinator
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"[{request.CorrelationId}] Failed to submit remote command");
+            _logger.ZLogError(
+                $"[{request.CorrelationId}] Failed to submit remote command ({ex.GetType().Name})"
+            );
 
             await Compensate(handler, request.Command, ex).ConfigureAwait(false);
 
@@ -101,8 +103,7 @@ internal sealed class RemoteCommandCoordinator
         catch (Exception ex)
         {
             _logger.ZLogError(
-                ex,
-                $"[{command.Id}] Failed to compensate for remote command submission failure"
+                $"[{command.Id}] Failed to compensate for remote command submission failure ({ex.GetType().Name})"
             );
         }
     }

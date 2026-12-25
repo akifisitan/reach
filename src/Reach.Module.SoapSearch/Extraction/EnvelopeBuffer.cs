@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml;
 
 namespace Reach.Module.SoapSearch.Extraction;
 
@@ -7,13 +8,19 @@ namespace Reach.Module.SoapSearch.Extraction;
 internal sealed class EnvelopeBuffer
 {
     private readonly StringBuilder _text = new();
+    private readonly SoapExtractionLimits _limits;
     private Mode _mode;
     private int _tagStart;
     private int _depth;
     private char _quote;
     private bool _started;
 
-    public bool Append(string value)
+    public EnvelopeBuffer(SoapExtractionLimits limits)
+    {
+        _limits = limits;
+    }
+
+    public bool Append(ReadOnlySpan<char> value)
     {
         foreach (var character in value)
         {
@@ -25,6 +32,11 @@ internal sealed class EnvelopeBuffer
                 }
 
                 _started = true;
+            }
+
+            if (_text.Length == _limits.EnvelopeCharacters)
+            {
+                throw new XmlException("Envelope character limit exceeded.");
             }
 
             _text.Append(character);
@@ -74,9 +86,17 @@ internal sealed class EnvelopeBuffer
                         {
                             _depth--;
                         }
-                        else if (_text[^2] != '/')
+                        else
                         {
-                            _depth++;
+                            if (_depth >= _limits.XmlDepth)
+                            {
+                                throw new XmlException("XML depth limit exceeded.");
+                            }
+
+                            if (_text[^2] != '/')
+                            {
+                                _depth++;
+                            }
                         }
 
                         if (_depth <= 0)

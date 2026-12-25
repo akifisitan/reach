@@ -25,6 +25,8 @@ internal sealed class WinFileEnumerator
     )
     {
         var result = new List<FileEntry>();
+        var localStartDate = TimeZoneInfo.ConvertTime(searchStartTime, TimeZoneInfo.Local).Date;
+        var localEndDate = TimeZoneInfo.ConvertTime(searchEndTime, TimeZoneInfo.Local).Date;
         var directories = new Stack<string>();
         directories.Push(rootDirectoryPath);
         var enumerationOptions = new EnumerationOptions
@@ -60,15 +62,15 @@ internal sealed class WinFileEnumerator
                         }
                         else if (
                             file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
-                            && DateTimeOffset.TryParseExact(
+                            && DateTime.TryParseExact(
                                 Path.GetFileNameWithoutExtension(file.Name),
                                 "dd.MM.yyyy",
                                 CultureInfo.InvariantCulture,
                                 DateTimeStyles.None,
                                 out var date
                             )
-                            && searchStartTime.Date <= date.Date
-                            && date.Date <= searchEndTime.Date
+                            && localStartDate <= date.Date
+                            && date.Date <= localEndDate
                         )
                         {
                             result.Add(new(file.FullName, true));
@@ -83,18 +85,17 @@ internal sealed class WinFileEnumerator
 
             foreach (var group in logs.GroupBy(x => GroupName(x.Name)))
             {
-                var sorted = group.OrderBy(x => x.LastWriteTime).ToList();
+                var sorted = group.OrderBy(x => x.LastWriteTimeUtc);
                 var creation = DateTimeOffset.MinValue;
                 foreach (var file in sorted)
                 {
-                    if (searchStartTime <= file.LastWriteTime && creation <= searchEndTime)
+                    var modified = new DateTimeOffset(file.LastWriteTimeUtc);
+                    if (searchStartTime <= modified && creation <= searchEndTime)
                     {
                         result.Add(new(file.FullName, false));
                     }
 
-                    creation = new DateTimeOffset(file.LastWriteTime).AddSeconds(
-                        -_options.CreationTimeBufferInSeconds
-                    );
+                    creation = modified.AddSeconds(-_options.CreationTimeBufferInSeconds);
                 }
             }
         }
@@ -109,12 +110,13 @@ internal sealed class WinFileEnumerator
         CancellationToken cancellationToken = default
     )
     {
-        var groups = new Dictionary<string, List<ZipArchiveEntry>>();
+        var groups =
+            new Dictionary<string, List<(ZipArchiveEntry Entry, DateTimeOffset Modified)>>();
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = entry.FullName.Replace('\\', '/');
-            if (path.EndsWith('/'))
+            if (!Path.GetExtension(path).Equals(".log", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -129,27 +131,25 @@ internal sealed class WinFileEnumerator
                 groups.Add(key, group);
             }
 
-            group.Add(entry);
+            var wallTime = entry.LastWriteTime.DateTime;
+            group.Add(
+                (entry, new DateTimeOffset(wallTime, TimeZoneInfo.Local.GetUtcOffset(wallTime)))
+            );
         }
 
         var result = new List<ZipArchiveEntry>();
         foreach (var group in groups.Values)
         {
             var creation = DateTimeOffset.MinValue;
-            foreach (var entry in group.OrderBy(x => x.LastWriteTime))
+            foreach (var (entry, modified) in group.OrderBy(x => x.Modified))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (
-                    Path.GetExtension(entry.FullName)
-                        .Equals(".log", StringComparison.OrdinalIgnoreCase)
-                    && searchStartTime <= entry.LastWriteTime
-                    && creation <= searchEndTime
-                )
+                if (searchStartTime <= modified && creation <= searchEndTime)
                 {
                     result.Add(entry);
                 }
 
-                creation = entry.LastWriteTime.AddSeconds(-_options.ZipCreationTimeBufferInSeconds);
+                creation = modified.AddSeconds(-_options.ZipCreationTimeBufferInSeconds);
             }
         }
 

@@ -69,7 +69,9 @@ internal sealed class CommandResultPoster
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while picking an outbox result");
+            _logger.ZLogError(
+                $"An error occurred while picking an outbox result ({ex.GetType().Name})"
+            );
 
             await Task.Delay(_polling.ErrorDelay(), cancellationToken);
 
@@ -102,8 +104,7 @@ internal sealed class CommandResultPoster
         catch (Exception ex)
         {
             _logger.ZLogWarning(
-                ex,
-                $"An error occurred while posting result {item.CommandId} to local, will retry"
+                $"An error occurred while posting result {item.CommandId} to local, will retry ({ex.GetType().Name})"
             );
 
             return false;
@@ -146,7 +147,7 @@ internal sealed class CommandResultPoster
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(ex, $"An error occurred while updating result");
+            _logger.ZLogError($"An error occurred while updating result ({ex.GetType().Name})");
         }
     }
 }
