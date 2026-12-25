@@ -54,13 +54,13 @@ internal sealed class EchoCliCommandHandler
             while (true)
             {
                 var pollResult = await _rpcClient
-                    .Invoke<EchoPollPayload, EchoPollResult>(
+                    .Invoke<EchoPollPayload, CommandStatus<EchoResult>>(
                         new EchoPollPayload(accepted.CorrelationId),
                         cancellationToken
                     )
                     .ConfigureAwait(false);
 
-                if (pollResult is EchoPollResult.Ongoing)
+                if (pollResult is CommandStatus<EchoResult>.Ongoing)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(payload.PollMs), cancellationToken)
                         .ConfigureAwait(false);
@@ -68,7 +68,7 @@ internal sealed class EchoCliCommandHandler
                     continue;
                 }
 
-                if (pollResult is EchoPollResult.NotFound)
+                if (pollResult is CommandStatus<EchoResult>.NotFound)
                 {
                     _consoleWriter.WriteLine(
                         $"No echo found for correlation id {accepted.CorrelationId}"
@@ -77,19 +77,19 @@ internal sealed class EchoCliCommandHandler
                     return new(1);
                 }
 
-                if (pollResult is EchoPollResult.Error pollError)
+                if (pollResult is CommandStatus<EchoResult>.Error pollError)
                 {
                     _consoleWriter.WriteLine($"Echo failed: {pollError.Message}");
 
                     return new(1);
                 }
 
-                if (pollResult is not EchoPollResult.Success pollSuccess)
+                if (pollResult is not CommandStatus<EchoResult>.Success pollSuccess)
                 {
                     throw new NotSupportedException();
                 }
 
-                _consoleWriter.WriteLine($"Received from remote: {pollSuccess.Reply}");
+                _consoleWriter.WriteLine($"Received from remote: {pollSuccess.Value.Reply}");
 
                 return new(0);
             }

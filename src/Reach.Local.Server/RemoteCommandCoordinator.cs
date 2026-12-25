@@ -43,7 +43,7 @@ internal sealed class RemoteCommandCoordinator
         {
             throw new InvalidOperationException(
                 $"No remote command RPC handler is registered for command type '{commandType.FullName}'. "
-                    + "Register its handler with WithRemoteCommandRpcHandler<THandler>()."
+                    + "Register its handler with WithRemoteCommandRpcHandler<THandler>(name)."
             );
         }
 

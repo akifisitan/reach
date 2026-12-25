@@ -3,7 +3,7 @@ using Reach.Module.Toolkit.ResultStore;
 namespace Reach.Module.SoapSearch.Features.SoapSearchStatus;
 
 internal sealed class SoapSearchStatusHandler
-    : RpcHandler<SoapSearchStatusPayload, SoapSearchStatusResult>
+    : CommandStatusHandler<SoapSearchStatusPayload, SoapSearchResult>
 {
     private readonly IResultStore<SoapSearchResult> _resultStore;
     private readonly TimeProvider _timeProvider;
@@ -17,7 +17,7 @@ internal sealed class SoapSearchStatusHandler
         _timeProvider = timeProvider;
     }
 
-    protected override async Task<SoapSearchStatusResult> Handle(
+    protected override async Task<CommandStatus<SoapSearchResult>> Handle(
         SoapSearchStatusPayload payload,
         CancellationToken cancellationToken
     )
@@ -27,21 +27,21 @@ internal sealed class SoapSearchStatusHandler
             .ConfigureAwait(false);
         if (value is null)
         {
-            return new SoapSearchStatusResult.NotFound();
+            return NotFound();
         }
 
         if (value.Result is not null)
         {
-            return new SoapSearchStatusResult.Success(value.Result);
+            return Success(value.Result);
         }
 
         if (value.Status == ResultStoreStatus.Failed)
         {
-            return new SoapSearchStatusResult.Error(value.ErrorMessage ?? "Search failed");
+            return Error(value.ErrorMessage ?? "Search failed");
         }
 
         return _timeProvider.GetLocalNow() - value.CreationTime > _resultStore.StalenessThreshold
-            ? new SoapSearchStatusResult.Expired()
-            : new SoapSearchStatusResult.Ongoing();
+            ? Expired()
+            : Ongoing();
     }
 }

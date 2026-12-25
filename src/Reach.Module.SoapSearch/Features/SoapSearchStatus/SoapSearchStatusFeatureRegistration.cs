@@ -10,8 +10,8 @@ internal static class SoapSearchStatusFeatureRegistration
             feature
                 .WithChildCliCommand<SoapSearchStatusCliCommand>()
                 .WithCliCommandHandler<SoapSearchStatusCliCommandHandler>()
-                .WithJson<SoapSearchStatusJsonRegistration>()
-                .WithRpcHandler<SoapSearchStatusHandler>()
+                .WithJson(SoapSearchStatusJsonContext.Default)
+                .WithCommandStatusHandler<SoapSearchStatusHandler>("soapSearch.status")
         );
         return services;
     }

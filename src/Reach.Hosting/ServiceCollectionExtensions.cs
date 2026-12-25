@@ -32,11 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IConsoleWriter, ConsoleWriter>();
         services.AddSingleton(TimeProvider.System);
 
-        services.AddSingleton(sp =>
-            WireJsonExtensions.CreateJsonSerializerOptions(
-                sp.GetServices<IWireJsonRegistration>().ToList()
-            )
-        );
+        services.AddWireJson();
         services.AddSingleton(sp => new JsonPayloadSerializer(
             sp.GetRequiredService<JsonSerializerOptions>()
         ));

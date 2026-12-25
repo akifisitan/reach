@@ -3,16 +3,25 @@ using Reach.Relay;
 namespace Reach.Module;
 
 public abstract class RpcHandler<TPayload, TResult>
-    : Handler<TPayload, TResult, RpcPayload, RpcResult>
+    : Handler<TPayload, TResult, RpcPayload, RpcResult>,
+        IRpcWireRegistration
     where TPayload : RpcPayload
-    where TResult : RpcResult;
+    where TResult : RpcResult
+{
+    static void IRpcWireRegistration.Register(IWireTypeRegistry registry, string name) =>
+        registry.RegisterRpc<TPayload, TResult>(name);
+}
 
 public abstract class RemoteCommandRpcHandler<TPayload, TCommand>
     : Handler<TPayload, RemoteCommandRequest, RpcPayload, RpcResult>,
-        IRemoteCommandRpcHandler
+        IRemoteCommandRpcHandler,
+        IRpcWireRegistration
     where TPayload : RpcPayload
     where TCommand : RelayCommand
 {
+    static void IRpcWireRegistration.Register(IWireTypeRegistry registry, string name) =>
+        registry.RegisterRpcPayload<TPayload>(name);
+
     Type IRemoteCommandRpcHandler.CommandType => typeof(TCommand);
 
     protected sealed override async Task<RemoteCommandRequest> Handle(

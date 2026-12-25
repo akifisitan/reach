@@ -43,21 +43,6 @@ public sealed class ModuleFeatureBuilder
     }
 
     /// <summary>
-    /// Registers the feature's JSON serialization metadata (polymorphic type registrations
-    /// and the source-generated serializer context for the feature's types).
-    /// </summary>
-    public ModuleFeatureBuilder WithJson<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
-            TJsonTypeInfoRegistration
-    >()
-        where TJsonTypeInfoRegistration : class, IWireJsonRegistration
-    {
-        _services.AddSingleton<IWireJsonRegistration, TJsonTypeInfoRegistration>();
-
-        return this;
-    }
-
-    /// <summary>
     /// Registers a <see cref="CliCommandHandler{TPayload, TResult}" /> (an
     /// <see cref="IHandler{TBasePayload, TBaseResult}" /> of <see cref="CliCommandPayload" />/
     /// <see cref="CliCommandResult" />).
@@ -65,7 +50,7 @@ public sealed class ModuleFeatureBuilder
     public ModuleFeatureBuilder WithCliCommandHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
-        where THandler : class, IHandler<CliCommandPayload, CliCommandResult> =>
+        where THandler : class, IHandlerMetadata, IHandler<CliCommandPayload, CliCommandResult> =>
         WithHandler<THandler, CliCommandPayload, CliCommandResult>();
 
     /// <summary>
@@ -75,9 +60,41 @@ public sealed class ModuleFeatureBuilder
     /// </summary>
     public ModuleFeatureBuilder WithRpcHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
-    >()
-        where THandler : class, IHandler<RpcPayload, RpcResult> =>
-        WithHandler<THandler, RpcPayload, RpcResult>();
+    >(string name)
+        where THandler : class,
+            IHandlerMetadata,
+            IHandler<RpcPayload, RpcResult>,
+            IRpcWireRegistration
+    {
+        RegisterWireTypes(registry => THandler.Register(registry, name));
+        return WithHandler<THandler, RpcPayload, RpcResult>();
+    }
+
+    public ModuleFeatureBuilder WithCommandStatusHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
+    >(string name)
+        where THandler : class,
+            IHandlerMetadata,
+            IHandler<RpcPayload, RpcResult>,
+            ICommandStatusRegistration => WithRpcHandler<THandler>(name);
+
+    public ModuleFeatureBuilder WithRpcResultCase<TResult, TCase>(string suffix)
+        where TResult : RpcResult
+        where TCase : TResult
+    {
+        RegisterWireTypes(registry => registry.RegisterRpcResultCase<TResult, TCase>(suffix));
+        return this;
+    }
+
+    internal ModuleFeatureBuilder AddService<T>(T service)
+        where T : class
+    {
+        _services.AddSingleton(service);
+        return this;
+    }
+
+    private void RegisterWireTypes(WireRegistration registration) =>
+        _services.AddSingleton(registration);
 
     /// <summary>
     /// Registers a <see cref="RelayCommandHandler{TPayload, TResult}" /> (an
@@ -87,8 +104,14 @@ public sealed class ModuleFeatureBuilder
     public ModuleFeatureBuilder WithRelayCommandHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
-        where THandler : class, IHandler<RelayCommand, RelayCommandResult> =>
-        WithHandler<THandler, RelayCommand, RelayCommandResult>();
+        where THandler : class,
+            IHandlerMetadata,
+            IHandler<RelayCommand, RelayCommandResult>,
+            IRelayWireRegistration
+    {
+        RegisterWireTypes(THandler.Register);
+        return WithHandler<THandler, RelayCommand, RelayCommandResult>();
+    }
 
     /// <summary>
     /// Registers a <see cref="RelayCommandResultHandler{TPayload}" /> (an
@@ -98,14 +121,19 @@ public sealed class ModuleFeatureBuilder
     public ModuleFeatureBuilder WithRelayCommandResultHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
-        where THandler : class, IHandler<RelayCommandResult, Unit> =>
+        where THandler : class, IHandlerMetadata, IHandler<RelayCommandResult, Unit> =>
         WithHandler<THandler, RelayCommandResult, Unit>();
 
     public ModuleFeatureBuilder WithRemoteCommandRpcHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
-    >()
-        where THandler : class, IHandler<RpcPayload, RpcResult>, IRemoteCommandRpcHandler
+    >(string name)
+        where THandler : class,
+            IHandlerMetadata,
+            IHandler<RpcPayload, RpcResult>,
+            IRemoteCommandRpcHandler,
+            IRpcWireRegistration
     {
+        RegisterWireTypes(registry => THandler.Register(registry, name));
         _services.AddSingleton<THandler>();
         _services.AddSingleton<IHandler<RpcPayload, RpcResult>>(serviceProvider =>
             serviceProvider.GetRequiredService<THandler>()
@@ -127,7 +155,7 @@ public sealed class ModuleFeatureBuilder
         TBasePayload,
         TBaseResult
     >()
-        where THandler : class, IHandler<TBasePayload, TBaseResult>
+        where THandler : class, IHandlerMetadata, IHandler<TBasePayload, TBaseResult>
     {
         _services.AddSingleton<IHandler<TBasePayload, TBaseResult>, THandler>();
         _services.AddSingleton(HandlerDescriptor.Create<THandler, TBasePayload, TBaseResult>());

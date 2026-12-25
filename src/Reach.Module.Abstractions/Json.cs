@@ -5,129 +5,103 @@ using Reach.Relay;
 
 namespace Reach.Module;
 
-public interface IWireJsonRegistration
-{
-    void Configure(JsonTypeInfo jsonTypeInfo);
-    IJsonTypeInfoResolver Resolver { get; }
-}
-
 public static class WireJsonExtensions
 {
-    public static JsonSerializerOptions CreateJsonSerializerOptions(
-        IReadOnlyList<IWireJsonRegistration> registrations
+    public static ModuleFeatureBuilder WithJson(
+        this ModuleFeatureBuilder feature,
+        JsonSerializerContext context
+    ) => feature.AddService<JsonSerializerContext>(context);
+
+    public static IServiceCollection AddWireJson(this IServiceCollection services)
+    {
+        services.AddSingleton<WireTypeRegistry>();
+        services.AddSingleton(sp =>
+            CreateOptions(
+                sp.GetRequiredService<WireTypeRegistry>(),
+                sp.GetServices<JsonSerializerContext>()
+            )
+        );
+        services.AddSingleton<IWireMetadataValidator, JsonMetadataValidator>();
+        return services;
+    }
+
+    private static JsonSerializerOptions CreateOptions(
+        WireTypeRegistry registry,
+        IEnumerable<JsonSerializerContext> contexts
     )
     {
         var resolver = JsonTypeInfoResolver.Combine([
             ModuleJsonSerializerContext.Default,
-            .. registrations.Select(registration => registration.Resolver),
+            .. contexts,
         ]);
-
         var options = new JsonSerializerOptions
         {
             RespectNullableAnnotations = true,
             RespectRequiredConstructorParameters = true,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            TypeInfoResolver = resolver.WithAddedModifier(typeInfo =>
+            TypeInfoResolver = resolver.WithAddedModifier(info =>
             {
-                ConfigureFrameworkTypes(typeInfo);
-                foreach (var registration in registrations)
+                if (!registry.Types.Contains(info.Type))
                 {
-                    registration.Configure(typeInfo);
+                    return;
                 }
+
+                var polymorphism = new JsonPolymorphismOptions
+                {
+                    TypeDiscriminatorPropertyName =
+                        info.Type == typeof(RelayCommand) || info.Type == typeof(RelayCommandResult)
+                            ? "Kind"
+                            : "$type",
+                    UnknownDerivedTypeHandling =
+                        JsonUnknownDerivedTypeHandling.FallBackToNearestAncestor,
+                };
+                foreach (var entry in registry.Types[info.Type])
+                {
+                    polymorphism.DerivedTypes.Add(new JsonDerivedType(entry.Type, entry.Name));
+                }
+                info.PolymorphismOptions = polymorphism;
             }),
         };
-
         options.MakeReadOnly();
+
         return options;
     }
+}
 
-    private static void ConfigureFrameworkTypes(JsonTypeInfo typeInfo)
+internal sealed class JsonMetadataValidator : IWireMetadataValidator
+{
+    private readonly JsonSerializerOptions _options;
+
+    public JsonMetadataValidator(JsonSerializerOptions options)
     {
-        typeInfo.RegisterDerivedType<RpcResult, RemoteCommandRequest>("remoteCommand.request");
-        typeInfo.RegisterResultTypes<RpcResult, RemoteCommandSubmissionResult>(
-            "remoteCommand.submission.result",
-            (
-                typeof(RemoteCommandSubmissionResult.Accepted),
-                "remoteCommand.submission.result.accepted"
-            ),
-            (typeof(RemoteCommandSubmissionResult.Failed), "remoteCommand.submission.result.failed")
-        );
+        _options = options;
     }
 
-    public static void RegisterRelayCommand<TCommand, TResult>(this JsonTypeInfo typeInfo)
-        where TCommand : RelayCommand, IWireRecord
-        where TResult : class
+    public void Validate(WireTypeRegistry registry)
     {
-        typeInfo.RegisterDerivedType(typeof(RelayCommand), typeof(TCommand), TCommand.Kind, "Kind");
-        typeInfo.RegisterDerivedType(
-            typeof(RelayCommandResult),
-            typeof(RelayCommandResult<TResult>),
-            TCommand.Kind + ".result",
-            "Kind"
-        );
-        typeInfo.RegisterDerivedType<CommandOutcome<TResult>, CommandOutcome<TResult>.Success>(
-            "success"
-        );
-        typeInfo.RegisterDerivedType<CommandOutcome<TResult>, CommandOutcome<TResult>.Error>(
-            "error"
-        );
-    }
-
-    /// <summary>
-    /// Registers a derived type under its base type with an explicit type discriminator,
-    /// carried in the "$type" property on the wire.
-    /// </summary>
-    public static void RegisterDerivedType<TBase, TDerived>(
-        this JsonTypeInfo typeInfo,
-        string typeDiscriminator
-    )
-        where TDerived : TBase =>
-        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TDerived), typeDiscriminator, "$type");
-
-    /// <summary>
-    /// Registers an abstract result type and its implementations for polymorphic serialization:
-    /// the abstract type and the implementations are registered under TBase, and the
-    /// implementations are registered under the abstract type as well, so (de)serialization
-    /// works regardless of which of the two is used as the declared type.
-    /// </summary>
-    public static void RegisterResultTypes<TBase, TResult>(
-        this JsonTypeInfo typeInfo,
-        string resultDiscriminator,
-        params (Type Type, string Discriminator)[] resultTypes
-    )
-        where TResult : TBase
-    {
-        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TResult), resultDiscriminator, "$type");
-
-        foreach (var (resultType, discriminator) in resultTypes)
+        try
         {
-            typeInfo.RegisterDerivedType(typeof(TBase), resultType, discriminator, "$type");
-            typeInfo.RegisterDerivedType(typeof(TResult), resultType, discriminator, "$type");
+            foreach (var group in registry.Types)
+            {
+                _options.GetTypeInfo(group.Key);
+            }
         }
-    }
-
-    private static void RegisterDerivedType(
-        this JsonTypeInfo typeInfo,
-        Type baseType,
-        Type derivedType,
-        string typeDiscriminator,
-        string discriminatorPropertyName
-    )
-    {
-        if (typeInfo.Type != baseType)
+        catch (NotSupportedException ex)
         {
-            return;
+            // A missing nested case can fail while resolving its enclosing type.
+            // Inspect individual registrations only on failure to identify the missing case.
+            foreach (var entry in registry.Types.SelectMany(group => group))
+            {
+                if (_options.TypeInfoResolver!.GetTypeInfo(entry.Type, _options) is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Missing generated JSON metadata for '{entry.Type}' registered as '{entry.Name}' under '{entry.BaseType}'.",
+                        ex
+                    );
+                }
+            }
+
+            throw;
         }
-
-        typeInfo.PolymorphismOptions ??= new JsonPolymorphismOptions
-        {
-            TypeDiscriminatorPropertyName = discriminatorPropertyName,
-            IgnoreUnrecognizedTypeDiscriminators = false,
-            UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FallBackToNearestAncestor,
-        };
-
-        typeInfo.PolymorphismOptions.DerivedTypes.Add(
-            new JsonDerivedType(derivedType, typeDiscriminator)
-        );
     }
 }

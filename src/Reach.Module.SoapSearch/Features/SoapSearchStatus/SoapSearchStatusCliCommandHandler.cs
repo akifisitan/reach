@@ -20,12 +20,12 @@ internal sealed class SoapSearchStatusCliCommandHandler
     )
     {
         var result = await _client
-            .Invoke<SoapSearchStatusPayload, SoapSearchStatusResult>(
+            .Invoke<SoapSearchStatusPayload, CommandStatus<SoapSearchResult>>(
                 new(payload.CorrelationId),
                 cancellationToken
             )
             .ConfigureAwait(false);
-        if (result is SoapSearchStatusResult.Success success)
+        if (result is CommandStatus<SoapSearchResult>.Success success)
         {
             _console.WriteLine(success.Value.Outcome.ToString());
             _console.WriteLine(success.Value.Request ?? "Request: null");
@@ -41,9 +41,9 @@ internal sealed class SoapSearchStatusCliCommandHandler
         _console.WriteLine(result.ToString());
         return new(
             result
-                is SoapSearchStatusResult.Error
-                    or SoapSearchStatusResult.Expired
-                    or SoapSearchStatusResult.NotFound
+                is CommandStatus<SoapSearchResult>.Error
+                    or CommandStatus<SoapSearchResult>.Expired
+                    or CommandStatus<SoapSearchResult>.NotFound
                 ? 1
                 : 0
         );

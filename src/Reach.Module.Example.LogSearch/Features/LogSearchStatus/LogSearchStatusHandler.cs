@@ -3,7 +3,7 @@ using Reach.Module.Toolkit.ResultStore;
 namespace Reach.Module.Example.LogSearch.Features.LogSearchStatus;
 
 internal sealed class LogSearchStatusHandler
-    : RpcHandler<LogSearchStatusPayload, LogSearchStatusResult>
+    : CommandStatusHandler<LogSearchStatusPayload, LogSearchStatusSuccessResult>
 {
     private readonly ILogger<LogSearchStatusHandler> _logger;
     private readonly IResultStore<SearchFileResult> _resultStore;
@@ -20,7 +20,7 @@ internal sealed class LogSearchStatusHandler
         _timeProvider = timeProvider;
     }
 
-    protected override async Task<LogSearchStatusResult> Handle(
+    protected override async Task<CommandStatus<LogSearchStatusSuccessResult>> Handle(
         LogSearchStatusPayload payload,
         CancellationToken cancellationToken
     )
@@ -31,17 +31,17 @@ internal sealed class LogSearchStatusHandler
 
         if (storedValue is null)
         {
-            return new LogSearchStatusResult.NotFound();
+            return NotFound();
         }
 
         if (storedValue.Result is not null)
         {
-            return new LogSearchStatusResult.Success(new(storedValue.Result.Content));
+            return Success(new(storedValue.Result.Content));
         }
 
         if (storedValue.Status is ResultStoreStatus.Failed)
         {
-            return new LogSearchStatusResult.Error(storedValue.ErrorMessage ?? "Search failed");
+            return Error(storedValue.ErrorMessage ?? "Search failed");
         }
 
         if (
@@ -49,9 +49,9 @@ internal sealed class LogSearchStatusHandler
             > _resultStore.StalenessThreshold
         )
         {
-            return new LogSearchStatusResult.Expired();
+            return Expired();
         }
 
-        return new LogSearchStatusResult.Ongoing();
+        return Ongoing();
     }
 }

@@ -10,8 +10,8 @@ internal static class SoapSearchStartFeatureRegistration
             feature
                 .WithChildCliCommand<SoapSearchStartCliCommand>()
                 .WithCliCommandHandler<SoapSearchStartCliCommandHandler>()
-                .WithJson<SoapSearchStartJsonRegistration>()
-                .WithRemoteCommandRpcHandler<SoapSearchStartHandler>()
+                .WithJson(SoapSearchStartJsonContext.Default)
+                .WithRemoteCommandRpcHandler<SoapSearchStartHandler>("soapSearch.start")
                 .WithRelayCommandHandler<SoapSearchCommandHandler>()
                 .WithRelayCommandResultHandler<SoapSearchCommandResultHandler>()
         );

@@ -7,9 +7,9 @@ internal static class LogSearchStartFeatureRegistration
         services.AddFeature(feature =>
             feature
                 .WithChildCliCommand<LogSearchStartCliCommand>()
-                .WithJson<LogSearchStartJsonRegistration>()
+                .WithJson(LogSearchStartJsonContext.Default)
                 .WithCliCommandHandler<LogSearchStartCliCommandHandler>()
-                .WithRemoteCommandRpcHandler<LogSearchStartHandler>()
+                .WithRemoteCommandRpcHandler<LogSearchStartHandler>("example.logSearch.start")
                 .WithRelayCommandHandler<SearchFileCommandHandler>()
                 .WithRelayCommandResultHandler<SearchFileCommandResultHandler>()
         );

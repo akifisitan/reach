@@ -40,11 +40,15 @@ public sealed class HandlerDispatcher<TBasePayload, TBaseResult>
 }
 
 public abstract class Handler<TPayload, TResult, TBasePayload, TBaseResult>
-    : IHandler<TBasePayload, TBaseResult>
+    : IHandler<TBasePayload, TBaseResult>,
+        IHandlerMetadata
     where TPayload : TBasePayload
     where TBasePayload : notnull
     where TResult : TBaseResult
 {
+    static Type IHandlerMetadata.PayloadType => typeof(TPayload);
+    static Type IHandlerMetadata.ResultType => typeof(TResult);
+
     public Type PayloadType => typeof(TPayload);
 
     public async Task<TBaseResult> Handle(
@@ -56,10 +60,14 @@ public abstract class Handler<TPayload, TResult, TBasePayload, TBaseResult>
 }
 
 public abstract class RelayCommandHandler<TCommand, TResult>
-    : Handler<TCommand, RelayCommandResult<TResult>, RelayCommand, RelayCommandResult>
-    where TCommand : RelayCommand
+    : Handler<TCommand, RelayCommandResult<TResult>, RelayCommand, RelayCommandResult>,
+        IRelayWireRegistration
+    where TCommand : RelayCommand, IWireRecord
     where TResult : class
 {
+    static void IRelayWireRegistration.Register(IWireTypeRegistry registry) =>
+        registry.RegisterCommand<TCommand, TResult>();
+
     protected sealed override async Task<RelayCommandResult<TResult>> Handle(
         TCommand command,
         CancellationToken cancellationToken

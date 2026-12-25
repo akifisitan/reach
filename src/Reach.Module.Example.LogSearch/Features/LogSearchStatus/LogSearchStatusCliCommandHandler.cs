@@ -30,7 +30,10 @@ internal sealed class LogSearchStatusCliCommandHandler
             var payload = new LogSearchStatusPayload(cliPayload.CorrelationId);
 
             var result = await _localClient
-                .Invoke<LogSearchStatusPayload, LogSearchStatusResult>(payload, cancellationToken)
+                .Invoke<LogSearchStatusPayload, CommandStatus<LogSearchStatusSuccessResult>>(
+                    payload,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             _consoleWriter.WriteLine($"Result: {result}");

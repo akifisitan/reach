@@ -7,9 +7,9 @@ internal static class LogSearchStatusFeatureRegistration
         services.AddFeature(feature =>
             feature
                 .WithChildCliCommand<LogSearchStatusCliCommand>()
-                .WithJson<LogSearchStatusJsonRegistration>()
+                .WithJson(LogSearchStatusJsonContext.Default)
                 .WithCliCommandHandler<LogSearchStatusCliCommandHandler>()
-                .WithRpcHandler<LogSearchStatusHandler>()
+                .WithCommandStatusHandler<LogSearchStatusHandler>("example.logSearch.status")
         );
 
         return services;

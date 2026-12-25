@@ -33,6 +33,45 @@ Leave both daemons running in the foreground. Open another terminal on the local
 
 ## Development
 
+### Registering a module operation
+
+Register a handler and its source-generated JSON context together. The generic handler
+base supplies the request and response types to `IWireTypeRegistry`. The registry records
+the wire names once at startup. The JSON provider uses those mappings when it loads
+the generated metadata. Keep JSON attributes on the context so business records and
+handlers stay independent of the serializer.
+
+For an ordinary RPC, derive `CountHandler` from `RpcHandler<CountPayload, CountResult>`.
+Include both records in the context with `[JsonSerializable]`.
+
+```csharp
+services.AddFeature(feature => feature
+    .WithJson(CountJsonContext.Default)
+    .WithRpcHandler<CountHandler>("count"));
+```
+
+The request travels as `count` and the response as `count.result`. Each distinct wire
+name needs its own type under the same base. These names stay stable across C# renames.
+
+For a custom union, declare the cases next to the handler. Include the request, abstract
+result and each case in the context. For example, the first case below travels as
+`lookup.result.found`. See [the round-trip examples](tests/Reach.Module.Tests/WireRegistrationTests.cs).
+
+```csharp
+services.AddFeature(feature => feature
+    .WithJson(LookupJsonContext.Default)
+    .WithRpcHandler<LookupHandler>("lookup")
+    .WithRpcResultCase<LookupResult, LookupResult.Found>("found")
+    .WithRpcResultCase<LookupResult, LookupResult.Missing>("missing"));
+```
+
+For polling, derive from `CommandStatusHandler<TPayload, TValue>`. Use
+`.WithCommandStatusHandler<LogSearchStatusHandler>("example.logSearch.status")`
+to register all five cases. Include the payload, `CommandStatus<TValue>` and its cases
+in the [status context](src/Reach.Module.Example.LogSearch/Features/LogSearchStatus/LogSearchStatusJsonContext.cs).
+The handler decides whether a job expires and what to return on success. LogSearch
+returns only the content, even though it stores the line number too.
+
 ### Returning a remote command result
 
 Give each command its own result record. Reach dispatches by the exact type of
@@ -44,10 +83,11 @@ Return `Error(message)` for an anticipated failure that should end the job. Use 
 safe to show the caller. Let cancellation and unexpected exceptions propagate to the remote
 worker. Exhausting retries does not send an error to the polling client.
 
-Register the command and result together in the module's JSON registration. For example,
-`jsonTypeInfo.RegisterRelayCommand<SearchFileCommand, SearchFileResult>()` derives
-`searchFile.result` from the command's `searchFile` tag. Include the command and these
-three types in the source-generated JSON context for Native AOT.
+Register the start RPC with `.WithRemoteCommandRpcHandler<LogSearchStartHandler>("example.logSearch.start")`.
+The [feature registration](src/Reach.Module.Example.LogSearch/Features/LogSearchStart/LogSearchStartFeatureRegistration.cs)
+uses `.WithRelayCommandHandler<SearchFileCommandHandler>()` to derive `searchFile.result`
+from the command's `searchFile` tag. Include the RPC payload, command and these three
+types in the source-generated JSON context for Native AOT.
 
 ```csharp
 [JsonSerializable(typeof(RelayCommandResult<SearchFileResult>))]
@@ -65,9 +105,10 @@ ID before submitting the command. In the handler, call `await persister.Store(re
 The first success or failure closes the entry. The call returns false for duplicate or
 unknown IDs. Each handler decides how to respond. Make any other side effects safe to repeat.
 
-The generic envelope changes the relay and stored result formats. Upgrade both daemons
-together and use a fresh profile for development. Existing queued and stored results have
-no automatic migration.
+The earlier generic envelope change requires a fresh profile for older queued and stored
+results. This registration change keeps those envelope and storage formats intact.
+Upgrade the CLI and local server together because Echo polling now returns the reply
+inside the success value.
 
 ### Verify changes
 

@@ -3,7 +3,6 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Features.SoapSearchStart;
-using Reach.Module.SoapSearch.Features.SoapSearchStatus;
 using Reach.Relay;
 
 namespace Reach.Module.Tests.SoapSearch;
@@ -16,12 +15,12 @@ internal sealed class SoapSearchWireTests
     public async Task StartupRequiresExactlyOneResultHandler(int count)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(
-            WireJsonExtensions.CreateJsonSerializerOptions([new SoapSearchStartJsonRegistration()])
-        );
+        services.AddWireJson();
         services.AddFeature(feature =>
         {
-            feature.WithRelayCommandHandler<SoapSearchCommandHandler>();
+            feature
+                .WithJson(SoapSearchStartJsonContext.Default)
+                .WithRelayCommandHandler<SoapSearchCommandHandler>();
             for (var i = 0; i < count; i++)
             {
                 feature.WithRelayCommandResultHandler<SoapSearchCommandResultHandler>();
@@ -40,10 +39,11 @@ internal sealed class SoapSearchWireTests
     [Test]
     public async Task RoundTripsCommandsAndEnvelopeResultsThroughWireRegistration()
     {
-        var options = WireJsonExtensions.CreateJsonSerializerOptions([
-            new SoapSearchStartJsonRegistration(),
-            new SoapSearchStatusJsonRegistration(),
-        ]);
+        var services = new ServiceCollection();
+        services.AddWireJson().AddSoapSearchModule();
+        await using var provider = services.BuildServiceProvider();
+        provider.ValidateMessageGraph();
+        var options = provider.GetRequiredService<JsonSerializerOptions>();
         var command = new SoapSearchCommand(
             "job-id",
             new(
@@ -62,7 +62,7 @@ internal sealed class SoapSearchWireTests
         await Assert.That(deserialized.Id).IsEqualTo("job-id");
 
         var envelope = "<a xmlns='urn:example'>\n  &amp;&#x41;\n</a>";
-        var result = new SoapSearchStatusResult.Success(
+        var result = new CommandStatus<SoapSearchResult>.Success(
             new(envelope, null, SoapSearchOutcome.Partial, [new("file.log", "Missing response")])
         );
         var relayInfo =
@@ -98,7 +98,7 @@ internal sealed class SoapSearchWireTests
 
         var resultInfo = (JsonTypeInfo<RpcResult>)options.GetTypeInfo(typeof(RpcResult));
         var json = JsonSerializer.Serialize(result, resultInfo);
-        var restored = (SoapSearchStatusResult.Success)
+        var restored = (CommandStatus<SoapSearchResult>.Success)
             JsonSerializer.Deserialize(json, resultInfo)!;
         await Assert.That(restored.Value.Request).IsEqualTo(envelope);
         await Assert.That(restored.Value.Response).IsNull();

@@ -2,7 +2,7 @@ using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.Example.Echo.Features.Echo;
 
-internal sealed class EchoPollHandler : RpcHandler<EchoPollPayload, EchoPollResult>
+internal sealed class EchoPollHandler : CommandStatusHandler<EchoPollPayload, EchoResult>
 {
     private readonly ILogger<EchoPollHandler> _logger;
     private readonly IResultStore<EchoResult> _resultStore;
@@ -13,7 +13,7 @@ internal sealed class EchoPollHandler : RpcHandler<EchoPollPayload, EchoPollResu
         _resultStore = resultStore;
     }
 
-    protected override async Task<EchoPollResult> Handle(
+    protected override async Task<CommandStatus<EchoResult>> Handle(
         EchoPollPayload payload,
         CancellationToken cancellationToken
     )
@@ -24,21 +24,21 @@ internal sealed class EchoPollHandler : RpcHandler<EchoPollPayload, EchoPollResu
 
         if (storedValue is null)
         {
-            return new EchoPollResult.NotFound();
+            return NotFound();
         }
 
         if (storedValue.Result is not null)
         {
             _logger.ZLogInformation($"[{payload.CorrelationId}] Returning received echo");
 
-            return new EchoPollResult.Success(storedValue.Result.Reply);
+            return Success(storedValue.Result);
         }
 
         if (storedValue.Status is ResultStoreStatus.Failed)
         {
-            return new EchoPollResult.Error(storedValue.ErrorMessage ?? "Echo failed");
+            return Error(storedValue.ErrorMessage ?? "Echo failed");
         }
 
-        return new EchoPollResult.Ongoing();
+        return Ongoing();
     }
 }

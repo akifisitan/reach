@@ -7,11 +7,11 @@ internal static class EchoFeatureRegistration
         services.AddFeature(feature =>
             feature
                 .WithRootCliCommand<EchoCliCommand>()
-                .WithJson<EchoJsonRegistration>()
-                .WithJson<EchoPollJsonRegistration>()
+                .WithJson(EchoJsonContext.Default)
+                .WithJson(EchoPollJsonContext.Default)
                 .WithCliCommandHandler<EchoCliCommandHandler>()
-                .WithRemoteCommandRpcHandler<EchoRpcHandler>()
-                .WithRpcHandler<EchoPollHandler>()
+                .WithRemoteCommandRpcHandler<EchoRpcHandler>("example.echo.start")
+                .WithCommandStatusHandler<EchoPollHandler>("example.echo.poll")
                 .WithRelayCommandHandler<EchoCommandHandler>()
                 .WithRelayCommandResultHandler<EchoCommandResultHandler>()
         );
