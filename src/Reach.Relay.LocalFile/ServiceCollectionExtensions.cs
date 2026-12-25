@@ -26,8 +26,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRelayTextEncoding>(
             new BrotliCompressedRelayTextEncoding(new Base64RelayTextEncoding())
         );
-        //services.AddSingleton<IRelayTextEncoding>(new Utf8RelayTextEncoding());
-        //services.AddSingleton<IRelayTextEncoding>(new Base64RelayTextEncoding());
 
         services.AddSingleton<IRelaySetup, LocalFileRelaySetup>();
         services.AddSingleton<IStartupCheck, LocalFileStartupCheck>();

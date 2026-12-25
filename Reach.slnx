@@ -43,4 +43,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Reach.Module.Tests/Reach.Module.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Reach.Mock.ConfluenceApi/Reach.Mock.ConfluenceApi.csproj" />
+  </Folder>
 </Solution>

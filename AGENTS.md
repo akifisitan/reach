@@ -1,1 +1,2 @@
-After edits run `dotnet run --file scripts/dev.cs -- --verify`.
+- After edits run `dotnet run --file scripts/dev.cs -- --verify`.
+- Exclude `tools/Reach.Mock.ConfluenceApi` and `src/Reach.Relay.LocalFile` from production reviews. Investigate either only when explicitly requested or when a demonstrated local failure involves it. For setup, see [Local relay testing](README.md#local-relay-testing).

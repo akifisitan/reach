@@ -10,19 +10,19 @@ Install the .NET 10 SDK, then run this from the repository root to try Echo on o
 dotnet run --file scripts/dev.cs -- echo -m hello --poll-ms 10
 ```
 
-The dev runner builds both executables, starts the local server and remote agent, and connects them through temporary relay files. Look for this reply in the output.
+The dev runner builds and starts the local server, remote agent, and a loopback Confluence API mock. The daemons exchange commands and results through comments on the mock's two pages. Look for this reply in the output.
 
 ```text
 Received from remote: echo: hello
 ```
 
-The runner stops both processes when the command finishes and removes the session directory on success.
+The runner stops the daemons and the mock when the command finishes and removes the session directory on success.
 
 ## Architecture
 
-`reach` (CLI) ⇄ local RPC pipe ⇄ `reach serve` ⇄ file relay ⇄ `reachrd serve`
+`reach` (CLI) ⇄ local RPC pipe ⇄ `reach serve` ⇄ Relay ⇄ `reachrd serve`
 
-Outside the dev runner, configure the relay once on each machine. Both sides need access to the same two files, one for commands and one for results.
+Create two pages on the Confluence server, one for commands and one for results. Run relay setup on each machine. Enter the same Confluence server origin and page IDs on both machines, and supply a personal access token with permission to read both pages and post comments. Reach saves the token in a protected credential file.
 
 | Machine | Configure the relay | Start the daemon |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ For a shorter feedback loop, run `dotnet test` for [module logic](tests/README.m
 dotnet run --file scripts/dev.cs -- --serve
 ```
 
-Attach your debugger to the printed process IDs. To use the same session from another terminal, set `REACH_SESSION_ROOT` there to the printed path and run the executable shown as `REACH_CLI`. Press Ctrl+C in the runner terminal to stop both daemons.
+Attach your debugger to the printed process IDs. To use the same session from another terminal, set `REACH_SESSION_ROOT` there to the printed path and run the executable shown as `REACH_CLI`. The runner also prints the mock's URL. Press Ctrl+C in the runner terminal to stop the daemons and the mock.
 
 ### Run several commands in one session
 
@@ -60,6 +60,20 @@ dotnet run --file scripts/dev.cs -- --exec "reach health && reach echo -m hello 
 ```
 
 The runner puts the freshly built `reach` first on the child shell's `PATH` and sets `REACH_SESSION_ROOT` and `REACH_CLI` for that session.
+
+### Local relay testing
+
+The Confluence API mock and LocalFile relay are for local testing only.
+
+The runner starts a fresh mock on an OS-assigned loopback port and provisions the Confluence configuration and protected dummy credential for each session. For manual setup, start the mock on its default port, 8090. Pass `-- --port 8091` to choose a different port.
+
+```powershell
+dotnet run --project tools/Reach.Mock.ConfluenceApi
+```
+
+Use `http://127.0.0.1:8090/` as the Confluence server origin, page `1` for commands, page `2` for results, and `reach-local-mock-token` as the personal access token. Both pages start empty and their comments are discarded when the mock stops.
+
+To try LocalFile, swap the relay registration and its namespace import in `src/Reach.Hosting/ServiceCollectionExtensions.cs`, and swap the relay project reference in `src/Reach.Hosting/Reach.Hosting.csproj`. Rerun the dev runner. It also creates `local-file.json` and two empty JSONL files for each session.
 
 ## Configuration
 

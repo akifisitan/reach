@@ -3,7 +3,8 @@
     "path": "../Reach.slnx",
     "projects": [
       "src/Reach.Local.App/Reach.Local.App.csproj",
-      "src/Reach.Remote.Agent/Reach.Remote.Agent.csproj"
+      "src/Reach.Remote.Agent/Reach.Remote.Agent.csproj",
+      "tools/Reach.Mock.ConfluenceApi/Reach.Mock.ConfluenceApi.csproj"
     ]
   }
 }
