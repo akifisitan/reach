@@ -1,12 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Reach.Module.SoapSearch.Features.SoapSearchStart;
 
 internal static class SoapSearchStartFeatureRegistration
 {
-    public static IServiceCollection AddSoapSearchStartFeature(this IServiceCollection services)
+    public static ModuleBuilder AddSoapSearchStartFeature(this ModuleBuilder module)
     {
-        services.AddFeature(feature =>
+        module.AddFeature(feature =>
             feature
                 .WithChildCliCommand<SoapSearchStartCliCommand>()
                 .WithCliCommandHandler<SoapSearchStartCliCommandHandler>()
@@ -15,6 +13,6 @@ internal static class SoapSearchStartFeatureRegistration
                 .WithRelayCommandHandler<SoapSearchCommandHandler>()
                 .WithRelayCommandResultHandler<SoapSearchCommandResultHandler>()
         );
-        return services;
+        return module;
     }
 }

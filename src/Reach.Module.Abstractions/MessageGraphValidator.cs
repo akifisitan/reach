@@ -31,7 +31,7 @@ public static class MessageGraphValidator
 
         foreach (var handler in descriptors)
         {
-            if (handler.BasePayloadType == typeof(CliCommandPayload))
+            if (!registry.RequiresMapping(handler.BasePayloadType))
             {
                 continue;
             }

@@ -12,7 +12,7 @@ if (args is ["-h" or "--help"])
     Console.WriteLine(
         """
         Usage:
-          dotnet run --file scripts/dev.cs                     Run default smoke suite (concurrent echo + search)
+          dotnet run --file scripts/dev.cs                     Run smoke tests for the examples and log search
           dotnet run --file scripts/dev.cs -- --verify         Restore tools, format, build, test, then run smoke suite
           dotnet run --file scripts/dev.cs -- <reach args...>  Run a single Reach CLI command against an isolated session
           dotnet run --file scripts/dev.cs -- --exec <cmd>     Run a custom shell command
@@ -83,6 +83,17 @@ try
     var mock = StartSessionProcess(mockInfo);
     var mockUrl = await WaitForMock(mock, cts.Token);
     await PrepareSession(sessionRoot, mockUrl);
+
+    if (verify || args.Length == 0)
+    {
+        var text = await RunCaptured(reachExe, ["text", "base64-encode", "hello"], cts.Token);
+        if (text.Code != 0 || text.Output != "aGVsbG8=" || text.Error.Length != 0)
+        {
+            throw new InvalidOperationException(
+                $"Standalone text failed ({text.Code}): {text.Output} {text.Error}"
+            );
+        }
+    }
 
     var local = StartDaemon(reachExe);
     var remote = StartDaemon(remoteExe);
@@ -396,6 +407,25 @@ async Task WaitUntilReady(CancellationToken ct)
 
 async Task RunDefaultSuite(CancellationToken ct)
 {
+    async Task CheckOutput(string[] command, string expected)
+    {
+        var result = await RunCaptured(reachExe, command, ct);
+        if (result.Code != 0 || !result.Output.Contains(expected, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"{string.Join(' ', command)} failed ({result.Code}): {result.Output} {result.Error}"
+            );
+        }
+    }
+
+    await CheckOutput(["system-info"], "Server Uptime:");
+    await CheckOutput(["clock", "--samples", "2", "--poll-ms", "10"], "Lowest-latency estimate");
+    const string url = "https://example.com";
+    await CheckOutput(["bookmarks", "add", "--name", "Docs", "--url", url], "Added bookmark");
+    await CheckOutput(["bookmarks", "get", "--name", "docs"], $"Docs: {url}");
+    await CheckOutput(["bookmarks", "list"], $"Docs: {url}");
+    await CheckOutput(["bookmarks", "remove", "--name", "Docs"], "Removed bookmark");
+
     await Task.WhenAll(
         Enumerable
             .Range(0, 4)

@@ -33,6 +33,27 @@ Leave both daemons running in the foreground. Open another terminal on the local
 
 ## Development
 
+### Choosing where a module runs
+
+Each host passes its `ModuleHost` to `AddReachModules(host)`. Define module and feature
+extensions on `ModuleBuilder`. Register dependencies inside the callbacks for the
+hosts that consume them. For example, RemoteClock shares its calculator with the CLI
+and stores measurements on the local server.
+
+```csharp
+module.OnHosts([ModuleHost.LocalCli, ModuleHost.LocalServer], services =>
+    services.AddSingleton<IClockCalculator, ClockCalculator>());
+module.OnLocalServer(services => services.AddMemoryResultStore<ClockMeasurement>());
+module.AddClockFeature();
+```
+
+Use `OnLocalCli` for CLI dependencies and `OnRemoteAgent` for remote workers.
+Declare features outside these callbacks so every host can validate the full set of
+handler descriptors. The builder registers CLI commands and their handlers on the CLI,
+RPC and relay result handlers on the local server, and relay command handlers on the agent.
+The CLI and server share RPC mappings. The server and agent share relay mappings.
+A feature can use one JSON context for both transports.
+
 ### Registering a module operation
 
 Register a handler and its source-generated JSON context together. The generic handler
@@ -45,7 +66,7 @@ For an ordinary RPC, derive `CountHandler` from `RpcHandler<CountPayload, CountR
 Include both records in the context with `[JsonSerializable]`.
 
 ```csharp
-services.AddFeature(feature => feature
+module.AddFeature(feature => feature
     .WithJson(CountJsonContext.Default)
     .WithRpcHandler<CountHandler>("count"));
 ```
@@ -58,7 +79,7 @@ result and each case in the context. For example, the first case below travels a
 `lookup.result.found`. See [the round-trip examples](tests/Reach.Module.Tests/WireRegistrationTests.cs).
 
 ```csharp
-services.AddFeature(feature => feature
+module.AddFeature(feature => feature
     .WithJson(LookupJsonContext.Default)
     .WithRpcHandler<LookupHandler>("lookup")
     .WithRpcResultCase<LookupResult, LookupResult.Found>("found")

@@ -10,22 +10,26 @@ namespace Reach.Module.Tests.SoapSearch;
 internal sealed class SoapSearchWireTests
 {
     [Test]
-    [Arguments(0)]
-    [Arguments(2)]
-    public async Task StartupRequiresExactlyOneResultHandler(int count)
+    [Arguments(ModuleHost.LocalServer, 0)]
+    [Arguments(ModuleHost.RemoteAgent, 0)]
+    [Arguments(ModuleHost.LocalCli, 0)]
+    [Arguments(ModuleHost.LocalServer, 2)]
+    public async Task StartupRequiresExactlyOneResultHandler(ModuleHost host, int count)
     {
         var services = new ServiceCollection();
         services.AddWireJson();
-        services.AddFeature(feature =>
-        {
-            feature
-                .WithJson(SoapSearchStartJsonContext.Default)
-                .WithRelayCommandHandler<SoapSearchCommandHandler>();
-            for (var i = 0; i < count; i++)
+        services.AddModules(host, module =>
+            module.AddFeature(feature =>
             {
-                feature.WithRelayCommandResultHandler<SoapSearchCommandResultHandler>();
-            }
-        });
+                feature
+                    .WithJson(SoapSearchStartJsonContext.Default)
+                    .WithRelayCommandHandler<SoapSearchCommandHandler>();
+                for (var i = 0; i < count; i++)
+                {
+                    feature.WithRelayCommandResultHandler<SoapSearchCommandResultHandler>();
+                }
+            })
+        );
 
         await using var provider = services.BuildServiceProvider();
         var error = await Assert
@@ -40,7 +44,9 @@ internal sealed class SoapSearchWireTests
     public async Task RoundTripsCommandsAndEnvelopeResultsThroughWireRegistration()
     {
         var services = new ServiceCollection();
-        services.AddWireJson().AddSoapSearchModule();
+        services
+            .AddWireJson()
+            .AddModules(ModuleHost.LocalServer, module => module.AddSoapSearchModule());
         await using var provider = services.BuildServiceProvider();
         provider.ValidateMessageGraph();
         var options = provider.GetRequiredService<JsonSerializerOptions>();

@@ -2,9 +2,9 @@ namespace Reach.Module.Example.LogSearch.Features.LogSearchStart;
 
 internal static class LogSearchStartFeatureRegistration
 {
-    public static IServiceCollection AddLogSearchStartFeature(this IServiceCollection services)
+    public static ModuleBuilder AddLogSearchStartFeature(this ModuleBuilder module)
     {
-        services.AddFeature(feature =>
+        module.AddFeature(feature =>
             feature
                 .WithChildCliCommand<LogSearchStartCliCommand>()
                 .WithJson(LogSearchStartJsonContext.Default)
@@ -14,6 +14,6 @@ internal static class LogSearchStartFeatureRegistration
                 .WithRelayCommandResultHandler<SearchFileCommandResultHandler>()
         );
 
-        return services;
+        return module;
     }
 }

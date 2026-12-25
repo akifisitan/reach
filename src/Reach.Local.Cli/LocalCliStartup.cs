@@ -10,7 +10,7 @@ public static class LocalCliStartup
     public static ServiceProvider AddCommands(RootCommand rootCommand)
     {
         var services = new ServiceCollection();
-        services.AddReachModules();
+        services.AddReachModules(ModuleHost.LocalCli);
         services.AddSingleton<ICliCommandExecutor, LocalCliExecutor>();
         var serviceProvider = services.BuildServiceProvider();
         var executor = serviceProvider.GetRequiredService<ICliCommandExecutor>();

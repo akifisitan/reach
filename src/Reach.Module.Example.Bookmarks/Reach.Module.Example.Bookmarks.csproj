@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Reach.Module.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Dapper.AOT" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="ZLogger" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Reach.Infra.Persistence\Reach.Infra.Persistence.csproj" />
+    <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

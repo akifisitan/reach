@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Reach.Module.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ZLogger" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />
+    <ProjectReference Include="..\Reach.Module.Toolkit.ResultStore.Memory\Reach.Module.Toolkit.ResultStore.Memory.csproj" />
+  </ItemGroup>
+</Project>

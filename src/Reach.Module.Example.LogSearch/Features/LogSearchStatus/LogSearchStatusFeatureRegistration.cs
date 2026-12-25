@@ -2,9 +2,9 @@ namespace Reach.Module.Example.LogSearch.Features.LogSearchStatus;
 
 internal static class LogSearchStatusFeatureRegistration
 {
-    public static IServiceCollection AddLogSearchStatusFeature(this IServiceCollection services)
+    public static ModuleBuilder AddLogSearchStatusFeature(this ModuleBuilder module)
     {
-        services.AddFeature(feature =>
+        module.AddFeature(feature =>
             feature
                 .WithChildCliCommand<LogSearchStatusCliCommand>()
                 .WithJson(LogSearchStatusJsonContext.Default)
@@ -12,6 +12,6 @@ internal static class LogSearchStatusFeatureRegistration
                 .WithCommandStatusHandler<LogSearchStatusHandler>("example.logSearch.status")
         );
 
-        return services;
+        return module;
     }
 }

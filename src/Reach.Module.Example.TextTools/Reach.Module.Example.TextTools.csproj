@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Reach.Module.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

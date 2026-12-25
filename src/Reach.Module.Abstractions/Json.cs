@@ -10,11 +10,10 @@ public static class WireJsonExtensions
     public static ModuleFeatureBuilder WithJson(
         this ModuleFeatureBuilder feature,
         JsonSerializerContext context
-    ) => feature.AddService<JsonSerializerContext>(context);
+    ) => feature.AddWireService(context);
 
     public static IServiceCollection AddWireJson(this IServiceCollection services)
     {
-        services.AddSingleton<WireTypeRegistry>();
         services.AddSingleton(sp =>
             CreateOptions(
                 sp.GetRequiredService<WireTypeRegistry>(),

@@ -6,19 +6,24 @@ namespace Reach.Module.Example.LogSearch;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddExampleLogSearchModule(this IServiceCollection services)
+    public static ModuleBuilder AddExampleLogSearchModule(this ModuleBuilder module)
     {
-        services.AddSingleton<IFileSearcher, FileSearcher>();
-        services.AddSqliteResultStore<SearchFileResult>(
-            "log_search_results",
-            TimeSpan.FromHours(24)
-        );
+        module.OnLocalServer(services =>
+        {
+            services.AddSqliteResultStore<SearchFileResult>(
+                "log_search_results",
+                TimeSpan.FromHours(24)
+            );
+        });
+        module.OnRemoteAgent(services =>
+        {
+            services.AddSingleton<IFileSearcher, FileSearcher>();
+        });
 
-        services.AddRootCliCommand<LogSearchCliCommand>();
+        module.AddRootCliCommand<LogSearchCliCommand>();
 
-        services.AddLogSearchStartFeature();
-        services.AddLogSearchStatusFeature();
-
-        return services;
+        module.AddLogSearchStartFeature();
+        module.AddLogSearchStatusFeature();
+        return module;
     }
 }

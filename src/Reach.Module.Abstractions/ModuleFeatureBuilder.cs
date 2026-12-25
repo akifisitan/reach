@@ -5,14 +5,19 @@ namespace Reach.Module;
 
 /// <summary>
 /// Registers everything that makes up a single feature (CLI command, JSON serialization
-/// metadata, handlers) in one place. See <see cref="Extensions.AddFeature" />.
+/// metadata, handlers) in one place. See <see cref="ModuleBuilder.AddFeature" />.
 /// </summary>
 public sealed class ModuleFeatureBuilder
 {
     private readonly IServiceCollection _services;
 
-    internal ModuleFeatureBuilder(IServiceCollection services)
+    private readonly ModuleBuilder _module;
+    private Action<IServiceCollection>? _wireServices;
+    private bool _usesWire;
+
+    internal ModuleFeatureBuilder(ModuleBuilder module, IServiceCollection services)
     {
+        _module = module;
         _services = services;
     }
 
@@ -24,7 +29,7 @@ public sealed class ModuleFeatureBuilder
     >()
         where TCliCommand : class, IRootCliCommand
     {
-        _services.AddRootCliCommand<TCliCommand>();
+        _module.AddRootCliCommand<TCliCommand>();
 
         return this;
     }
@@ -37,7 +42,7 @@ public sealed class ModuleFeatureBuilder
     >()
         where TCliCommand : class, IChildCliCommand
     {
-        _services.AddSingleton<TCliCommand>();
+        _module.OnLocalCli(services => services.AddSingleton<TCliCommand>());
 
         return this;
     }
@@ -51,7 +56,7 @@ public sealed class ModuleFeatureBuilder
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandlerMetadata, IHandler<CliCommandPayload, CliCommandResult> =>
-        WithHandler<THandler, CliCommandPayload, CliCommandResult>();
+        WithHandler<THandler, CliCommandPayload, CliCommandResult>(ModuleHost.LocalCli);
 
     /// <summary>
     /// Registers an <see cref="RpcHandler{TPayload, TResult}" /> (an
@@ -67,7 +72,7 @@ public sealed class ModuleFeatureBuilder
             IRpcWireRegistration
     {
         RegisterWireTypes(registry => THandler.Register(registry, name));
-        return WithHandler<THandler, RpcPayload, RpcResult>();
+        return WithHandler<THandler, RpcPayload, RpcResult>(ModuleHost.LocalServer);
     }
 
     public ModuleFeatureBuilder WithCommandStatusHandler<
@@ -86,15 +91,31 @@ public sealed class ModuleFeatureBuilder
         return this;
     }
 
-    internal ModuleFeatureBuilder AddService<T>(T service)
+    internal ModuleFeatureBuilder AddWireService<T>(T service)
         where T : class
     {
-        _services.AddSingleton(service);
+        _wireServices += services => services.AddSingleton(service);
         return this;
     }
 
-    private void RegisterWireTypes(WireRegistration registration) =>
+    // WithJson may precede the handler that determines which hosts need this feature.
+    internal void RegisterWireServices()
+    {
+        if (_usesWire)
+        {
+            _wireServices?.Invoke(_services);
+        }
+    }
+
+    private void RegisterWireTypes(WireRegistration registration, bool relay = false)
+    {
+        if (relay ? !_module.Host.UsesRelay() : !_module.Host.UsesRpc())
+        {
+            return;
+        }
+        _usesWire = true;
         _services.AddSingleton(registration);
+    }
 
     /// <summary>
     /// Registers a <see cref="RelayCommandHandler{TPayload, TResult}" /> (an
@@ -109,8 +130,8 @@ public sealed class ModuleFeatureBuilder
             IHandler<RelayCommand, RelayCommandResult>,
             IRelayWireRegistration
     {
-        RegisterWireTypes(THandler.Register);
-        return WithHandler<THandler, RelayCommand, RelayCommandResult>();
+        RegisterWireTypes(THandler.Register, relay: true);
+        return WithHandler<THandler, RelayCommand, RelayCommandResult>(ModuleHost.RemoteAgent);
     }
 
     /// <summary>
@@ -122,7 +143,7 @@ public sealed class ModuleFeatureBuilder
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
         where THandler : class, IHandlerMetadata, IHandler<RelayCommandResult, Unit> =>
-        WithHandler<THandler, RelayCommandResult, Unit>();
+        WithHandler<THandler, RelayCommandResult, Unit>(ModuleHost.LocalServer);
 
     public ModuleFeatureBuilder WithRemoteCommandRpcHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
@@ -134,6 +155,11 @@ public sealed class ModuleFeatureBuilder
             IRpcWireRegistration
     {
         RegisterWireTypes(registry => THandler.Register(registry, name));
+        _services.AddSingleton(HandlerDescriptor.Create<THandler, RpcPayload, RpcResult>());
+        if (_module.Host != ModuleHost.LocalServer)
+        {
+            return this;
+        }
         _services.AddSingleton<THandler>();
         _services.AddSingleton<IHandler<RpcPayload, RpcResult>>(serviceProvider =>
             serviceProvider.GetRequiredService<THandler>()
@@ -141,7 +167,6 @@ public sealed class ModuleFeatureBuilder
         _services.AddSingleton<IRemoteCommandRpcHandler>(serviceProvider =>
             serviceProvider.GetRequiredService<THandler>()
         );
-        _services.AddSingleton(HandlerDescriptor.Create<THandler, RpcPayload, RpcResult>());
 
         return this;
     }
@@ -150,14 +175,17 @@ public sealed class ModuleFeatureBuilder
     /// Registers a handler for the given base payload/result pair
     /// (e.g. <see cref="RpcPayload" />/<see cref="RpcResult" />).
     /// </summary>
-    public ModuleFeatureBuilder WithHandler<
+    private ModuleFeatureBuilder WithHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler,
         TBasePayload,
         TBaseResult
-    >()
+    >(ModuleHost host)
         where THandler : class, IHandlerMetadata, IHandler<TBasePayload, TBaseResult>
     {
-        _services.AddSingleton<IHandler<TBasePayload, TBaseResult>, THandler>();
+        if (_module.Host == host)
+        {
+            _services.AddSingleton<IHandler<TBasePayload, TBaseResult>, THandler>();
+        }
         _services.AddSingleton(HandlerDescriptor.Create<THandler, TBasePayload, TBaseResult>());
 
         return this;

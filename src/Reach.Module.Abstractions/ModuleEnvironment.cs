@@ -11,3 +11,12 @@ public enum ModuleHost
     LocalServer,
     RemoteAgent,
 }
+
+internal static class ModuleHostExtensions
+{
+    public static bool UsesRpc(this ModuleHost host) =>
+        host is ModuleHost.LocalCli or ModuleHost.LocalServer;
+
+    public static bool UsesRelay(this ModuleHost host) =>
+        host is ModuleHost.LocalServer or ModuleHost.RemoteAgent;
+}

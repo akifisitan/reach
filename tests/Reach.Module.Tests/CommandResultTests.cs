@@ -22,8 +22,10 @@ internal sealed class CommandResultTests
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
         services.AddMemoryResultStore<EchoResult>();
-        services.AddFeature(feature =>
-            feature.WithRelayCommandResultHandler<EchoCommandResultHandler>()
+        services.AddModules(ModuleHost.LocalServer, module =>
+            module.AddFeature(feature =>
+                feature.WithRelayCommandResultHandler<EchoCommandResultHandler>()
+            )
         );
 
         await using var provider = services.BuildServiceProvider();

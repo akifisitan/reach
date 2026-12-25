@@ -29,8 +29,12 @@
   <Project Path="src/Reach.Local.Server/Reach.Local.Server.csproj" />
   <Project Path="src/Reach.Local.Contracts/Reach.Local.Contracts.csproj" />
   <Project Path="src/Reach.Module.Abstractions/Reach.Module.Abstractions.csproj" />
+  <Project Path="src/Reach.Module.Example.Bookmarks/Reach.Module.Example.Bookmarks.csproj" />
   <Project Path="src/Reach.Module.Example.Echo/Reach.Module.Example.Echo.csproj" />
   <Project Path="src/Reach.Module.Example.LogSearch/Reach.Module.Example.LogSearch.csproj" />
+  <Project Path="src/Reach.Module.Example.RemoteClock/Reach.Module.Example.RemoteClock.csproj" />
+  <Project Path="src/Reach.Module.Example.SystemInfo/Reach.Module.Example.SystemInfo.csproj" />
+  <Project Path="src/Reach.Module.Example.TextTools/Reach.Module.Example.TextTools.csproj" />
   <Project Path="src/Reach.Module.SoapSearch/Reach.Module.SoapSearch.csproj" />
   <Project Path="src/Reach.Module.Toolkit.ResultStore.Abstractions/Reach.Module.Toolkit.ResultStore.Abstractions.csproj" />
   <Project Path="src/Reach.Module.Toolkit.ResultStore.Memory/Reach.Module.Toolkit.ResultStore.Memory.csproj" />

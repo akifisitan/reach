@@ -5,13 +5,25 @@ namespace Reach.Module.Example.Echo;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddExampleEchoModule(this IServiceCollection services)
+    public static ModuleBuilder AddExampleEchoModule(this ModuleBuilder module)
     {
-        services.AddSingleton<IEchoFormatter, EchoFormatter>();
-        services.AddMemoryResultStore<EchoResult>();
+        module.OnLocalServer(services =>
+        {
+            services.AddMemoryResultStore<EchoResult>();
+        });
+        module.OnRemoteAgent(services =>
+        {
+            services.AddSingleton<IEchoFormatter, EchoFormatter>();
+            services
+                .AddOptions<EchoOptions>()
+                .BindConfiguration(nameof(EchoOptions))
+                .Validate(
+                    x => x.ExecutionDelayMs is >= 0 and <= 60000,
+                    "ExecutionDelayMs must be between 0 and 60000."
+                );
+        });
 
-        services.AddEchoFeature();
-
-        return services;
+        module.AddEchoFeature();
+        return module;
     }
 }

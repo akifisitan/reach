@@ -2,9 +2,9 @@ namespace Reach.Module.Example.Echo.Features.Echo;
 
 internal static class EchoFeatureRegistration
 {
-    public static IServiceCollection AddEchoFeature(this IServiceCollection services)
+    public static ModuleBuilder AddEchoFeature(this ModuleBuilder module)
     {
-        services.AddFeature(feature =>
+        module.AddFeature(feature =>
             feature
                 .WithRootCliCommand<EchoCliCommand>()
                 .WithJson(EchoJsonContext.Default)
@@ -16,6 +16,6 @@ internal static class EchoFeatureRegistration
                 .WithRelayCommandResultHandler<EchoCommandResultHandler>()
         );
 
-        return services;
+        return module;
     }
 }

@@ -46,18 +46,38 @@ internal sealed class WireTypeRegistry : IWireTypeRegistry
 
     public ILookup<Type, WireType> Types { get; }
 
-    public WireTypeRegistry(IEnumerable<WireRegistration> registrations)
-    {
-        Add<RpcResult, RemoteCommandRequest>("remoteCommand.request");
-        Add<RpcResult, RemoteCommandSubmissionResult>("remoteCommand.submission.result");
-        RegisterRpcResultCase<
-            RemoteCommandSubmissionResult,
-            RemoteCommandSubmissionResult.Accepted
-        >("accepted");
-        RegisterRpcResultCase<RemoteCommandSubmissionResult, RemoteCommandSubmissionResult.Failed>(
-            "failed"
-        );
+    private readonly ModuleHost _host;
 
+    public bool RequiresMapping(Type basePayloadType)
+    {
+        if (basePayloadType == typeof(RpcPayload))
+        {
+            return _host.UsesRpc();
+        }
+
+        return _host.UsesRelay()
+            && (
+                basePayloadType == typeof(RelayCommand)
+                || basePayloadType == typeof(RelayCommandResult)
+            );
+    }
+
+    public WireTypeRegistry(ModuleHost host, IEnumerable<WireRegistration> registrations)
+    {
+        _host = host;
+        if (host.UsesRpc())
+        {
+            Add<RpcResult, RemoteCommandRequest>("remoteCommand.request");
+            Add<RpcResult, RemoteCommandSubmissionResult>("remoteCommand.submission.result");
+            RegisterRpcResultCase<
+                RemoteCommandSubmissionResult,
+                RemoteCommandSubmissionResult.Accepted
+            >("accepted");
+            RegisterRpcResultCase<
+                RemoteCommandSubmissionResult,
+                RemoteCommandSubmissionResult.Failed
+            >("failed");
+        }
         foreach (var register in registrations)
         {
             register(this);

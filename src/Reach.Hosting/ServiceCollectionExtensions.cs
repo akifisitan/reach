@@ -5,8 +5,12 @@ using Reach.Cli.Console;
 using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
 using Reach.Module;
+using Reach.Module.Example.Bookmarks;
 using Reach.Module.Example.Echo;
 using Reach.Module.Example.LogSearch;
+using Reach.Module.Example.RemoteClock;
+using Reach.Module.Example.SystemInfo;
+using Reach.Module.Example.TextTools;
 using Reach.Module.SoapSearch;
 using Reach.Options;
 using Reach.Relay;
@@ -57,25 +61,23 @@ public static class ServiceCollectionExtensions
         services.AddPersistence();
 
         services.AddSingleton(new ModuleEnvironment(basePath, sharedDataPath, host));
-        services.AddReachModules();
-        services
-            .AddOptions<EchoOptions>()
-            .Bind(configuration.GetSection(nameof(EchoOptions)))
-            .Validate(
-                x => x.ExecutionDelayMs is >= 0 and <= 60000,
-                "ExecutionDelayMs must be between 0 and 60000."
-            );
-
+        services.AddReachModules(host);
         return services;
     }
 
-    public static IServiceCollection AddReachModules(this IServiceCollection services)
-    {
-        services.AddExampleLogSearchModule();
-        services.AddExampleEchoModule();
-        services.AddSoapSearchModule();
-        return services;
-    }
+    public static IServiceCollection AddReachModules(
+        this IServiceCollection services,
+        ModuleHost host
+    ) => services.AddModules(host, module =>
+        {
+            module.AddExampleBookmarksModule();
+            module.AddExampleLogSearchModule();
+            module.AddExampleEchoModule();
+            module.AddExampleRemoteClockModule();
+            module.AddExampleSystemInfoModule();
+            module.AddExampleTextToolsModule();
+            module.AddSoapSearchModule();
+        });
 
     public static IServiceCollection AddReachLogging(
         this IServiceCollection services,

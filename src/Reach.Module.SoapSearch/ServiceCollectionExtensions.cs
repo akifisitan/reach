@@ -8,25 +8,32 @@ namespace Reach.Module.SoapSearch;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddSoapSearchModule(this IServiceCollection services)
+    public static ModuleBuilder AddSoapSearchModule(this ModuleBuilder module)
     {
-        services
-            .AddOptions<SoapSearchOptions>()
-            .BindConfiguration(SoapSearchOptions.SectionName)
-            .PostConfigure<ModuleEnvironment>(
-                (options, environment) =>
-                    options.MetadataFilePath = environment.ResolvePath(options.MetadataFilePath)
+        module.OnLocalServer(services =>
+        {
+            services.AddSqliteResultStore<SoapSearchResult>(
+                "soap_search_results",
+                TimeSpan.FromHours(24)
             );
-        services.AddSingleton<ISoapEnvelopeFormatter, SoapEnvelopeFormatter>();
-        services.AddSingleton<SoapLogExtractor>();
-        services.AddSingleton<SoapSearcher>();
-        services.AddSqliteResultStore<SoapSearchResult>(
-            "soap_search_results",
-            TimeSpan.FromHours(24)
-        );
-        services.AddRootCliCommand<SoapSearchCliCommand>();
-        services.AddSoapSearchStartFeature();
-        services.AddSoapSearchStatusFeature();
-        return services;
+        });
+        module.OnRemoteAgent(services =>
+        {
+            services
+                .AddOptions<SoapSearchOptions>()
+                .BindConfiguration(SoapSearchOptions.SectionName)
+                .PostConfigure<ModuleEnvironment>(
+                    (options, environment) =>
+                        options.MetadataFilePath = environment.ResolvePath(options.MetadataFilePath)
+                );
+            services.AddSingleton<ISoapEnvelopeFormatter, SoapEnvelopeFormatter>();
+            services.AddSingleton<SoapLogExtractor>();
+            services.AddSingleton<SoapSearcher>();
+        });
+
+        module.AddRootCliCommand<SoapSearchCliCommand>();
+        module.AddSoapSearchStartFeature();
+        module.AddSoapSearchStatusFeature();
+        return module;
     }
 }
