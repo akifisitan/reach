@@ -4,6 +4,7 @@ using Reach.Hosting;
 using Reach.Infra.CommandResultOutbox;
 using Reach.Infra.DurableQueue;
 using Reach.Infra.Persistence;
+using Reach.Module;
 using Reach.Options;
 using Reach.Relay;
 
@@ -17,7 +18,7 @@ internal static class ServiceCollectionExtensions
         ReachAppPaths paths
     )
     {
-        services.AddHosting(configuration, paths.AppDataBasePath);
+        services.AddHosting(configuration, paths.AppDataBasePath, ModuleHost.RemoteAgent);
 
         services.AddReachLogging(configuration, paths);
 

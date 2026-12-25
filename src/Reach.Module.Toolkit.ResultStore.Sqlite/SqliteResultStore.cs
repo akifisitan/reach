@@ -12,6 +12,7 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
     private readonly DbConnectionFactory _dbConnectionFactory;
     private readonly ILogger<SqliteResultStore<TResult>> _logger;
     private readonly IPersistencePayloadSerializer _payloadSerializer;
+    private readonly TimeProvider _timeProvider;
     private readonly string _tableName;
 
     private const string TableColumns =
@@ -22,8 +23,9 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
     public SqliteResultStore(
         DbConnectionFactory dbConnectionFactory,
         ILogger<SqliteResultStore<TResult>> logger,
-        IOptions<SqliteResultStoreOptions> options,
-        IPersistencePayloadSerializer payloadSerializer
+        IOptions<SqliteResultStoreOptions<TResult>> options,
+        IPersistencePayloadSerializer payloadSerializer,
+        TimeProvider timeProvider
     )
     {
         _dbConnectionFactory = dbConnectionFactory;
@@ -31,6 +33,7 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
         _tableName = options.Value.TableName;
         StalenessThreshold = options.Value.StalenessThreshold;
         _payloadSerializer = payloadSerializer;
+        _timeProvider = timeProvider;
     }
 
     public void EnsureCreated()
@@ -72,7 +75,7 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
                     {
                         Id = id,
                         Status = ResultStoreStatus.Ongoing,
-                        CreationTime = DateTimeOffset.Now.ToIsoString(),
+                        CreationTime = _timeProvider.GetLocalNow().ToIsoString(),
                     }
                 )
                 .ConfigureAwait(false);
@@ -131,7 +134,7 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
                     Id = result.CommandId,
                     Status = ResultStoreStatus.Complete,
                     ResultData = data,
-                    CompletionTime = DateTimeOffset.Now.ToIsoString(),
+                    CompletionTime = _timeProvider.GetLocalNow().ToIsoString(),
                 }
             )
             .ConfigureAwait(false);
@@ -162,7 +165,7 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
                     Id = id,
                     Status = ResultStoreStatus.Failed,
                     ErrorMessage = error,
-                    CompletionTime = DateTimeOffset.Now.ToIsoString(),
+                    CompletionTime = _timeProvider.GetLocalNow().ToIsoString(),
                 }
             )
             .ConfigureAwait(false);

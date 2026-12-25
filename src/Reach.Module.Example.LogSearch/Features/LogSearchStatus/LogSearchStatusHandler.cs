@@ -8,14 +8,17 @@ internal sealed class LogSearchStatusHandler
 {
     private readonly ILogger<LogSearchStatusHandler> _logger;
     private readonly IResultStore<SearchFileCommandResult> _resultStore;
+    private readonly TimeProvider _timeProvider;
 
     public LogSearchStatusHandler(
         ILogger<LogSearchStatusHandler> logger,
-        IResultStore<SearchFileCommandResult> resultStore
+        IResultStore<SearchFileCommandResult> resultStore,
+        TimeProvider timeProvider
     )
     {
         _logger = logger;
         _resultStore = resultStore;
+        _timeProvider = timeProvider;
     }
 
     protected override async Task<LogSearchStatusResult> Handle(
@@ -42,7 +45,10 @@ internal sealed class LogSearchStatusHandler
             return new LogSearchStatusResult.Error(storedValue.ErrorMessage ?? "Search failed");
         }
 
-        if (DateTimeOffset.Now - storedValue.CreationTime > _resultStore.StalenessThreshold)
+        if (
+            _timeProvider.GetLocalNow() - storedValue.CreationTime
+            > _resultStore.StalenessThreshold
+        )
         {
             return new LogSearchStatusResult.Expired();
         }

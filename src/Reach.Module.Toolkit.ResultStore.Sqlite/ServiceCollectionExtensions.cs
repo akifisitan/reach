@@ -14,13 +14,16 @@ public static class ServiceCollectionExtensions
         where TResult : RelayCommandResult
     {
         services
-            .AddOptions<SqliteResultStoreOptions>()
+            .AddOptions<SqliteResultStoreOptions<TResult>>()
             .Configure(options =>
             {
                 options.TableName = tableName;
                 options.StalenessThreshold = stalenessThreshold;
             })
-            .WithValidator<SqliteResultStoreOptions, SqliteResultStoreOptionsValidator>();
+            .WithValidator<
+                SqliteResultStoreOptions<TResult>,
+                SqliteResultStoreOptionsValidator<TResult>
+            >();
         services.AddSingleton<SqliteResultStore<TResult>>();
         services.AddSingleton<IResultStore<TResult>>(sp =>
             sp.GetRequiredService<SqliteResultStore<TResult>>()

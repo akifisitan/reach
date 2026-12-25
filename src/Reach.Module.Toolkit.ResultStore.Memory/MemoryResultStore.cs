@@ -7,12 +7,14 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
     where TResult : RelayCommandResult
 {
     private readonly ConcurrentDictionary<string, ResultStoreEntry<TResult>> _store = [];
+    private readonly TimeProvider _timeProvider;
 
     public TimeSpan StalenessThreshold { get; }
 
-    public MemoryResultStore(TimeSpan stalenessThreshold)
+    public MemoryResultStore(TimeSpan stalenessThreshold, TimeProvider timeProvider)
     {
         StalenessThreshold = stalenessThreshold;
+        _timeProvider = timeProvider;
     }
 
     public Task Insert(string id, CancellationToken cancellationToken)
@@ -22,7 +24,7 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
             new ResultStoreEntry<TResult>
             {
                 Status = ResultStoreStatus.Ongoing,
-                CreationTime = DateTimeOffset.Now,
+                CreationTime = _timeProvider.GetLocalNow(),
             }
         );
 

@@ -12,7 +12,8 @@ public static class ServiceCollectionExtensions
         where TResult : RelayCommandResult
     {
         services.AddSingleton(sp => new MemoryResultStore<TResult>(
-            stalenessThreshold ?? TimeSpan.MaxValue
+            stalenessThreshold ?? TimeSpan.MaxValue,
+            sp.GetRequiredService<TimeProvider>()
         ));
         services.AddSingleton<IResultStore<TResult>>(sp =>
             sp.GetRequiredService<MemoryResultStore<TResult>>()

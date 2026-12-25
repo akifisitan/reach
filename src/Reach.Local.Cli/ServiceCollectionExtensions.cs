@@ -13,7 +13,7 @@ internal static class ServiceCollectionExtensions
         ReachAppPaths compositionPaths
     )
     {
-        services.AddHosting(configuration, compositionPaths.AppDataBasePath);
+        services.AddHosting(configuration, compositionPaths.AppDataBasePath, ModuleHost.LocalCli);
 
         services.AddReachLogging(configuration, paths);
 

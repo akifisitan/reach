@@ -19,7 +19,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddHosting(
         this IServiceCollection services,
         IConfiguration configuration,
-        string basePath
+        string basePath,
+        ModuleHost host
     )
     {
         services
@@ -28,6 +29,7 @@ public static class ServiceCollectionExtensions
             .WithValidator<WorkerPollingOptions, WorkerPollingOptionsValidator>();
         services.AddSingleton<IConsolePrompter, ConsolePrompter>();
         services.AddSingleton<IConsoleWriter, ConsoleWriter>();
+        services.AddSingleton(TimeProvider.System);
 
         services.AddSingleton(sp =>
             WireJsonExtensions.CreateJsonSerializerOptions(
@@ -52,10 +54,12 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<JsonPayloadSerializer>()
         );
 
-        services.AddConfluenceRelay(ReachAppPaths.SharedPath);
+        var sharedDataPath = ReachAppPaths.SharedPath;
+        services.AddConfluenceRelay(sharedDataPath);
 
         services.AddPersistence();
 
+        services.AddSingleton(new ModuleEnvironment(basePath, sharedDataPath, host));
         services.AddReachModules();
         services
             .AddOptions<EchoOptions>()
