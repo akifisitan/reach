@@ -1,4 +1,3 @@
-using Reach.Module.SoapSearch.Features.SoapSearchStart;
 using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.SoapSearch.Features.SoapSearchStatus;
@@ -6,11 +5,11 @@ namespace Reach.Module.SoapSearch.Features.SoapSearchStatus;
 internal sealed class SoapSearchStatusHandler
     : RpcHandler<SoapSearchStatusPayload, SoapSearchStatusResult>
 {
-    private readonly IResultStore<SoapSearchCommandResult> _resultStore;
+    private readonly IResultStore<SoapSearchResult> _resultStore;
     private readonly TimeProvider _timeProvider;
 
     public SoapSearchStatusHandler(
-        IResultStore<SoapSearchCommandResult> resultStore,
+        IResultStore<SoapSearchResult> resultStore,
         TimeProvider timeProvider
     )
     {
@@ -31,9 +30,9 @@ internal sealed class SoapSearchStatusHandler
             return new SoapSearchStatusResult.NotFound();
         }
 
-        if (value.Result?.Outcome is SoapSearchCommandOutcome.Success success)
+        if (value.Result is not null)
         {
-            return new SoapSearchStatusResult.Success(success.Value);
+            return new SoapSearchStatusResult.Success(value.Result);
         }
 
         if (value.Status == ResultStoreStatus.Failed)

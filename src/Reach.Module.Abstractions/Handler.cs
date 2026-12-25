@@ -55,10 +55,27 @@ public abstract class Handler<TPayload, TResult, TBasePayload, TBaseResult>
     protected abstract Task<TResult> Handle(TPayload payload, CancellationToken cancellationToken);
 }
 
-public abstract class RelayCommandHandler<TPayload, TResult>
-    : Handler<TPayload, TResult, RelayCommand, RelayCommandResult>
-    where TPayload : RelayCommand
-    where TResult : RelayCommandResult;
+public abstract class RelayCommandHandler<TCommand, TResult>
+    : Handler<TCommand, RelayCommandResult<TResult>, RelayCommand, RelayCommandResult>
+    where TCommand : RelayCommand
+    where TResult : class
+{
+    protected sealed override async Task<RelayCommandResult<TResult>> Handle(
+        TCommand command,
+        CancellationToken cancellationToken
+    ) => new(command.Id, await Execute(command, cancellationToken).ConfigureAwait(false));
+
+    protected abstract Task<CommandOutcome<TResult>> Execute(
+        TCommand command,
+        CancellationToken cancellationToken
+    );
+
+    protected static CommandOutcome<TResult> Success(TResult value) =>
+        new CommandOutcome<TResult>.Success(value);
+
+    protected static CommandOutcome<TResult> Error(string message) =>
+        new CommandOutcome<TResult>.Error(message);
+}
 
 public abstract class RelayCommandResultHandler<TPayload>
     : Handler<TPayload, Unit, RelayCommandResult, Unit>

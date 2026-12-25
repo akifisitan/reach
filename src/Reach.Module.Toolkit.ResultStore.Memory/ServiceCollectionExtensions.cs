@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Reach.Relay;
 
 namespace Reach.Module.Toolkit.ResultStore.Memory;
 
@@ -9,7 +8,7 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         TimeSpan? stalenessThreshold = null
     )
-        where TResult : RelayCommandResult
+        where TResult : class
     {
         services.AddSingleton(sp => new MemoryResultStore<TResult>(
             stalenessThreshold ?? TimeSpan.MaxValue,

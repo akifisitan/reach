@@ -6,32 +6,18 @@ namespace Reach.Module.SoapSearch.Features.SoapSearchStart;
 
 internal sealed partial class SoapSearchStartJsonRegistration : IWireJsonRegistration
 {
-    public IJsonTypeInfoResolver Resolver =>
-        SoapSearchStartJsonContext.Default.WithAddedModifier(ConfigureOutcome);
+    public IJsonTypeInfoResolver Resolver => SoapSearchStartJsonContext.Default;
 
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
         jsonTypeInfo.RegisterDerivedType<RpcPayload, SoapSearchStartPayload>("soapSearch.start");
-        jsonTypeInfo.RegisterWireRecord<RelayCommand, SoapSearchCommand>();
-        jsonTypeInfo.RegisterWireRecord<RelayCommandResult, SoapSearchCommandResult>();
-    }
-
-    private static void ConfigureOutcome(JsonTypeInfo jsonTypeInfo)
-    {
-        jsonTypeInfo.RegisterDerivedType<
-            SoapSearchCommandOutcome,
-            SoapSearchCommandOutcome.Success
-        >("success");
-        jsonTypeInfo.RegisterDerivedType<SoapSearchCommandOutcome, SoapSearchCommandOutcome.Error>(
-            "error"
-        );
+        jsonTypeInfo.RegisterRelayCommand<SoapSearchCommand, SoapSearchResult>();
     }
 
     [JsonSerializable(typeof(SoapSearchStartPayload))]
     [JsonSerializable(typeof(SoapSearchCommand))]
-    [JsonSerializable(typeof(SoapSearchCommandResult))]
-    [JsonSerializable(typeof(SoapSearchCommandOutcome))]
-    [JsonSerializable(typeof(SoapSearchCommandOutcome.Success))]
-    [JsonSerializable(typeof(SoapSearchCommandOutcome.Error))]
+    [JsonSerializable(typeof(RelayCommandResult<SoapSearchResult>))]
+    [JsonSerializable(typeof(CommandOutcome<SoapSearchResult>.Success))]
+    [JsonSerializable(typeof(CommandOutcome<SoapSearchResult>.Error))]
     private sealed partial class SoapSearchStartJsonContext : JsonSerializerContext;
 }

@@ -1,7 +1,9 @@
+using Reach.Relay;
+
 namespace Reach.Module.SoapSearch.Features.SoapSearchStart;
 
 internal sealed class SoapSearchCommandHandler
-    : RelayCommandHandler<SoapSearchCommand, SoapSearchCommandResult>
+    : RelayCommandHandler<SoapSearchCommand, SoapSearchResult>
 {
     private readonly SoapSearcher _searcher;
 
@@ -10,7 +12,7 @@ internal sealed class SoapSearchCommandHandler
         _searcher = searcher;
     }
 
-    protected override async Task<SoapSearchCommandResult> Handle(
+    protected override async Task<CommandOutcome<SoapSearchResult>> Execute(
         SoapSearchCommand command,
         CancellationToken cancellationToken
     )
@@ -20,12 +22,12 @@ internal sealed class SoapSearchCommandHandler
             var result = await _searcher
                 .Search(command.Request, cancellationToken)
                 .ConfigureAwait(false);
-            return new(command.Id, new SoapSearchCommandOutcome.Success(result));
+            return Success(result);
         }
         catch (SoapSearchConfigurationException ex)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new(command.Id, new SoapSearchCommandOutcome.Error(ex.Message));
+            return Error(ex.Message);
         }
     }
 }

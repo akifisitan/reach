@@ -1,6 +1,8 @@
+using Reach.Relay;
+
 namespace Reach.Module.Example.Echo.Features.Echo;
 
-internal sealed class EchoCommandHandler : RelayCommandHandler<EchoCommand, EchoCommandResult>
+internal sealed class EchoCommandHandler : RelayCommandHandler<EchoCommand, EchoResult>
 {
     private readonly ILogger<EchoCommandHandler> _logger;
     private readonly IEchoFormatter _echoFormatter;
@@ -17,7 +19,7 @@ internal sealed class EchoCommandHandler : RelayCommandHandler<EchoCommand, Echo
         _options = options.Value;
     }
 
-    protected override async Task<EchoCommandResult> Handle(
+    protected override async Task<CommandOutcome<EchoResult>> Execute(
         EchoCommand command,
         CancellationToken cancellationToken
     )
@@ -26,6 +28,6 @@ internal sealed class EchoCommandHandler : RelayCommandHandler<EchoCommand, Echo
 
         await Task.Delay(_options.ExecutionDelayMs, cancellationToken).ConfigureAwait(false);
 
-        return new EchoCommandResult(command.Id, _echoFormatter.Format(command.Message));
+        return Success(new(_echoFormatter.Format(command.Message)));
     }
 }

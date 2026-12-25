@@ -1,15 +1,13 @@
-using Reach.Relay;
-
 namespace Reach.Module.Toolkit.ResultStore;
 
 public interface IResultStore<TResult>
-    where TResult : RelayCommandResult
+    where TResult : class
 {
     TimeSpan StalenessThreshold { get; }
 
     Task Insert(string id, CancellationToken cancellationToken);
     Task<ResultStoreEntry<TResult>?> GetValue(string id, CancellationToken cancellationToken);
-    Task<bool> TrySetAsComplete(TResult result, CancellationToken cancellationToken);
+    Task<bool> TrySetAsComplete(string id, TResult result, CancellationToken cancellationToken);
     Task<bool> TrySetAsFailed(string id, string error, CancellationToken cancellationToken);
 }
 

@@ -2,12 +2,11 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using Reach.Infra.Persistence;
-using Reach.Relay;
 
 namespace Reach.Module.Toolkit.ResultStore.Sqlite;
 
 public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbInitializable
-    where TResult : RelayCommandResult
+    where TResult : class
 {
     private readonly DbConnectionFactory _dbConnectionFactory;
     private readonly ILogger<SqliteResultStore<TResult>> _logger;
@@ -111,7 +110,11 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
         return result?.ToEntry(_payloadSerializer.Deserialize<TResult>);
     }
 
-    public async Task<bool> TrySetAsComplete(TResult result, CancellationToken cancellationToken)
+    public async Task<bool> TrySetAsComplete(
+        string id,
+        TResult result,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -127,11 +130,12 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
                 $"""
                 UPDATE {_tableName}
                 SET status = $Status, result_data = $ResultData, error_message = NULL, completion_time = $CompletionTime
-                WHERE id = $Id
+                WHERE id = $Id AND status = $Ongoing
                 """,
                 new
                 {
-                    Id = result.CommandId,
+                    Id = id,
+                    Ongoing = ResultStoreStatus.Ongoing,
                     Status = ResultStoreStatus.Complete,
                     ResultData = data,
                     CompletionTime = _timeProvider.GetLocalNow().ToIsoString(),
@@ -158,11 +162,12 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
                 $"""
                 UPDATE {_tableName}
                 SET status = $Status, error_message = $ErrorMessage, completion_time = $CompletionTime
-                WHERE id = $Id
+                WHERE id = $Id AND status = $Ongoing
                 """,
                 new
                 {
                     Id = id,
+                    Ongoing = ResultStoreStatus.Ongoing,
                     Status = ResultStoreStatus.Failed,
                     ErrorMessage = error,
                     CompletionTime = _timeProvider.GetLocalNow().ToIsoString(),
@@ -184,7 +189,7 @@ internal sealed record DbResultStoreEntry(
 )
 {
     public ResultStoreEntry<TResult> ToEntry<TResult>(Func<string, TResult> deserializer)
-        where TResult : RelayCommandResult =>
+        where TResult : class =>
         new()
         {
             Status = Status,

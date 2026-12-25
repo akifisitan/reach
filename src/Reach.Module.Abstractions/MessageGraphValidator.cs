@@ -55,6 +55,29 @@ public static class MessageGraphValidator
             errors
         );
 
+        var resultHandlers = descriptors
+            .Where(x => x.BasePayloadType == typeof(RelayCommandResult))
+            .Select(x => x.PayloadType)
+            .ToHashSet();
+        foreach (
+            var group in descriptors
+                .Where(x => x.BasePayloadType == typeof(RelayCommand))
+                .GroupBy(x => x.ResultType)
+        )
+        {
+            if (group.Count() > 1)
+            {
+                errors.Add(
+                    $"Multiple commands use result type '{group.Key}': {string.Join(", ", group.Select(x => x.PayloadType.Name))}."
+                );
+            }
+
+            if (!resultHandlers.Contains(group.Key))
+            {
+                errors.Add($"No result handler registered for '{group.Key}'.");
+            }
+        }
+
         // Discriminators live in one global table per base type (shared across modules), so
         // duplicates across modules are possible and only surface here.
         ValidateUniqueDiscriminators(jsonSerializerOptions, typeof(RpcPayload), errors);

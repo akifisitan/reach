@@ -33,6 +33,42 @@ Leave both daemons running in the foreground. Open another terminal on the local
 
 ## Development
 
+### Returning a remote command result
+
+Give each command its own result record. Reach dispatches by the exact type of
+`RelayCommandResult<T>`, so two commands sharing a payload type would share a route.
+The [LogSearch handler](src/Reach.Module.Example.LogSearch/Features/LogSearchStart/SearchFileCommandHandler.cs)
+returns the searcher's record directly through `Success(result)`. The framework attaches the command ID.
+
+Return `Error(message)` for an anticipated failure that should end the job. Use a message
+safe to show the caller. Let cancellation and unexpected exceptions propagate to the remote
+worker. Exhausting retries does not send an error to the polling client.
+
+Register the command and result together in the module's JSON registration. For example,
+`jsonTypeInfo.RegisterRelayCommand<SearchFileCommand, SearchFileResult>()` derives
+`searchFile.result` from the command's `searchFile` tag. Include the command and these
+three types in the source-generated JSON context for Native AOT.
+
+```csharp
+[JsonSerializable(typeof(RelayCommandResult<SearchFileResult>))]
+[JsonSerializable(typeof(CommandOutcome<SearchFileResult>.Success))]
+[JsonSerializable(typeof(CommandOutcome<SearchFileResult>.Error))]
+```
+
+Choose one local handler per result type.
+
+- Use `.WithStoredCommandResult<SearchFileResult>()` with a registered memory or SQLite
+  store. Insert the pending ID before submitting the command. The first success or failure
+  closes that entry. The handler logs and acknowledges duplicate or unknown IDs.
+- Use `.WithRelayCommandResultHandler<MyHandler>()` for custom behavior. Derive from
+  `RelayCommandResultHandler<RelayCommandResult<SearchFileResult>>` to receive both cases.
+  Call `await store.Store(result, cancellationToken)` to reuse the same persistence logic.
+  It returns false if no pending entry matched. Make any other side effects safe to repeat.
+
+The generic envelope changes the relay and stored result formats. Upgrade both daemons
+together and use a fresh profile for development. Existing queued and stored results have
+no automatic migration.
+
 ### Verify changes
 
 ```powershell

@@ -5,9 +5,9 @@ namespace Reach.Module.SoapSearch.Features.SoapSearchStart;
 internal sealed class SoapSearchStartHandler
     : RemoteCommandRpcHandler<SoapSearchStartPayload, SoapSearchCommand>
 {
-    private readonly IResultStore<SoapSearchCommandResult> _resultStore;
+    private readonly IResultStore<SoapSearchResult> _resultStore;
 
-    public SoapSearchStartHandler(IResultStore<SoapSearchCommandResult> resultStore)
+    public SoapSearchStartHandler(IResultStore<SoapSearchResult> resultStore)
     {
         _resultStore = resultStore;
     }

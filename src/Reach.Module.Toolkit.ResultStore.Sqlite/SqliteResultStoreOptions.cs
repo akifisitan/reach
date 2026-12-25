@@ -1,10 +1,9 @@
 using FluentValidation;
-using Reach.Relay;
 
 namespace Reach.Module.Toolkit.ResultStore.Sqlite;
 
 public sealed record SqliteResultStoreOptions<TResult>
-    where TResult : RelayCommandResult
+    where TResult : class
 {
     public required string TableName { get; set; }
     public required TimeSpan StalenessThreshold { get; set; }
@@ -12,7 +11,7 @@ public sealed record SqliteResultStoreOptions<TResult>
 
 public sealed class SqliteResultStoreOptionsValidator<TResult>
     : AbstractValidator<SqliteResultStoreOptions<TResult>>
-    where TResult : RelayCommandResult
+    where TResult : class
 {
     public SqliteResultStoreOptionsValidator()
     {

@@ -1,6 +1,5 @@
 using Reach.Infra.Persistence;
 using Reach.Options;
-using Reach.Relay;
 
 namespace Reach.Module.Toolkit.ResultStore.Sqlite;
 
@@ -11,7 +10,7 @@ public static class ServiceCollectionExtensions
         string tableName,
         TimeSpan stalenessThreshold
     )
-        where TResult : RelayCommandResult
+        where TResult : class
     {
         services
             .AddOptions<SqliteResultStoreOptions<TResult>>()

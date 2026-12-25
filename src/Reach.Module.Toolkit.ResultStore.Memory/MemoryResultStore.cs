@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
-using Reach.Relay;
 
 namespace Reach.Module.Toolkit.ResultStore.Memory;
 
 public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
-    where TResult : RelayCommandResult
+    where TResult : class
 {
     private readonly ConcurrentDictionary<string, ResultStoreEntry<TResult>> _store = [];
     private readonly TimeProvider _timeProvider;
@@ -41,12 +40,16 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
         CancellationToken cancellationToken
     ) => Task.FromResult(_store.GetValueOrDefault(id));
 
-    public Task<bool> TrySetAsComplete(TResult result, CancellationToken cancellationToken)
+    public Task<bool> TrySetAsComplete(
+        string id,
+        TResult result,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(result);
 
         return Task.FromResult(
-            TryUpdate(result.CommandId, entry =>
+            TryUpdate(id, entry =>
                 entry with
                 {
                     Status = ResultStoreStatus.Complete,
@@ -81,7 +84,7 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
         {
             var existing = _store.GetValueOrDefault(key);
 
-            if (existing is null)
+            if (existing is null || existing.Status != ResultStoreStatus.Ongoing)
             {
                 return false;
             }

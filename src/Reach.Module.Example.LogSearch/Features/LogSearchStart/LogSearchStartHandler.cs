@@ -6,11 +6,11 @@ internal sealed class LogSearchStartHandler
     : RemoteCommandRpcHandler<LogSearchStartPayload, SearchFileCommand>
 {
     private readonly ILogger<LogSearchStartHandler> _logger;
-    private readonly IResultStore<SearchFileCommandResult> _resultStore;
+    private readonly IResultStore<SearchFileResult> _resultStore;
 
     public LogSearchStartHandler(
         ILogger<LogSearchStartHandler> logger,
-        IResultStore<SearchFileCommandResult> resultStore
+        IResultStore<SearchFileResult> resultStore
     )
     {
         _logger = logger;

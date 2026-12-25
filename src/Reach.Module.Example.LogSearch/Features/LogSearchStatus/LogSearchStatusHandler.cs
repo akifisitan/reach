@@ -1,4 +1,3 @@
-using Reach.Module.Example.LogSearch.Features.LogSearchStart;
 using Reach.Module.Toolkit.ResultStore;
 
 namespace Reach.Module.Example.LogSearch.Features.LogSearchStatus;
@@ -7,12 +6,12 @@ internal sealed class LogSearchStatusHandler
     : RpcHandler<LogSearchStatusPayload, LogSearchStatusResult>
 {
     private readonly ILogger<LogSearchStatusHandler> _logger;
-    private readonly IResultStore<SearchFileCommandResult> _resultStore;
+    private readonly IResultStore<SearchFileResult> _resultStore;
     private readonly TimeProvider _timeProvider;
 
     public LogSearchStatusHandler(
         ILogger<LogSearchStatusHandler> logger,
-        IResultStore<SearchFileCommandResult> resultStore,
+        IResultStore<SearchFileResult> resultStore,
         TimeProvider timeProvider
     )
     {

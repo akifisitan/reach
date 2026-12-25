@@ -1,7 +1,9 @@
+using Reach.Relay;
+
 namespace Reach.Module.Example.LogSearch.Features.LogSearchStart;
 
 internal sealed class SearchFileCommandHandler
-    : RelayCommandHandler<SearchFileCommand, SearchFileCommandResult>
+    : RelayCommandHandler<SearchFileCommand, SearchFileResult>
 {
     private readonly IFileSearcher _fileSearcher;
     private readonly ILogger<SearchFileCommandHandler> _logger;
@@ -15,7 +17,7 @@ internal sealed class SearchFileCommandHandler
         _logger = logger;
     }
 
-    protected override async Task<SearchFileCommandResult> Handle(
+    protected override async Task<CommandOutcome<SearchFileResult>> Execute(
         SearchFileCommand command,
         CancellationToken cancellationToken
     )
@@ -26,6 +28,6 @@ internal sealed class SearchFileCommandHandler
             .Search(command.Query, cancellationToken)
             .ConfigureAwait(false);
 
-        return new SearchFileCommandResult(command.Id, result.Content, result.LineNumber);
+        return Success(result);
     }
 }

@@ -5,12 +5,9 @@ namespace Reach.Module.Example.Echo.Features.Echo;
 internal sealed class EchoPollHandler : RpcHandler<EchoPollPayload, EchoPollResult>
 {
     private readonly ILogger<EchoPollHandler> _logger;
-    private readonly IResultStore<EchoCommandResult> _resultStore;
+    private readonly IResultStore<EchoResult> _resultStore;
 
-    public EchoPollHandler(
-        ILogger<EchoPollHandler> logger,
-        IResultStore<EchoCommandResult> resultStore
-    )
+    public EchoPollHandler(ILogger<EchoPollHandler> logger, IResultStore<EchoResult> resultStore)
     {
         _logger = logger;
         _resultStore = resultStore;

@@ -21,6 +21,20 @@ public abstract record RelayCommandResult(string CommandId)
     public DateTimeOffset CreatedAt { get; } = DateTimeOffset.Now;
 }
 
+public abstract record CommandOutcome<T>
+    where T : class
+{
+    private CommandOutcome() { }
+
+    public sealed record Success(T Value) : CommandOutcome<T>;
+
+    public sealed record Error(string Message) : CommandOutcome<T>;
+}
+
+public sealed record RelayCommandResult<T>(string CommandId, CommandOutcome<T> Outcome)
+    : RelayCommandResult(CommandId)
+    where T : class;
+
 public interface IRelayPayloadSerializer
 {
     byte[] Serialize<T>(T value);

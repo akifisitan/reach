@@ -20,7 +20,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISoapEnvelopeFormatter, SoapEnvelopeFormatter>();
         services.AddSingleton<SoapLogExtractor>();
         services.AddSingleton<SoapSearcher>();
-        services.AddSqliteResultStore<SoapSearchCommandResult>(
+        services.AddSqliteResultStore<SoapSearchResult>(
             "soap_search_results",
             TimeSpan.FromHours(24)
         );

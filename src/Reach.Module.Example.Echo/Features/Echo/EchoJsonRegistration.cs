@@ -9,12 +9,13 @@ internal sealed partial class EchoJsonRegistration : IWireJsonRegistration
     public void Configure(JsonTypeInfo jsonTypeInfo)
     {
         jsonTypeInfo.RegisterDerivedType<RpcPayload, EchoPayload>("example.echo.start");
-        jsonTypeInfo.RegisterWireRecord<RelayCommand, EchoCommand>();
-        jsonTypeInfo.RegisterWireRecord<RelayCommandResult, EchoCommandResult>();
+        jsonTypeInfo.RegisterRelayCommand<EchoCommand, EchoResult>();
     }
 
     [JsonSerializable(typeof(EchoPayload))]
     [JsonSerializable(typeof(EchoCommand))]
-    [JsonSerializable(typeof(EchoCommandResult))]
+    [JsonSerializable(typeof(RelayCommandResult<EchoResult>))]
+    [JsonSerializable(typeof(CommandOutcome<EchoResult>.Success))]
+    [JsonSerializable(typeof(CommandOutcome<EchoResult>.Error))]
     private sealed partial class EchoJsonSerializerContext : JsonSerializerContext;
 }

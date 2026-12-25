@@ -11,12 +11,13 @@ internal sealed partial class LogSearchStartJsonRegistration : IWireJsonRegistra
         jsonTypeInfo.RegisterDerivedType<RpcPayload, LogSearchStartPayload>(
             "example.logSearch.start"
         );
-        jsonTypeInfo.RegisterWireRecord<RelayCommand, SearchFileCommand>();
-        jsonTypeInfo.RegisterWireRecord<RelayCommandResult, SearchFileCommandResult>();
+        jsonTypeInfo.RegisterRelayCommand<SearchFileCommand, SearchFileResult>();
     }
 
     [JsonSerializable(typeof(LogSearchStartPayload))]
     [JsonSerializable(typeof(SearchFileCommand))]
-    [JsonSerializable(typeof(SearchFileCommandResult))]
+    [JsonSerializable(typeof(RelayCommandResult<SearchFileResult>))]
+    [JsonSerializable(typeof(CommandOutcome<SearchFileResult>.Success))]
+    [JsonSerializable(typeof(CommandOutcome<SearchFileResult>.Error))]
     private sealed partial class LogSearchStartJsonSerializerContext : JsonSerializerContext;
 }

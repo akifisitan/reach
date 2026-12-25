@@ -51,20 +51,32 @@ public static class WireJsonExtensions
 
         foreach (var jsonRegistration in jsonTypeInfoRegistrations)
         {
-            jsonSerializerOptions.TypeInfoResolverChain.Add(jsonRegistration.Resolver);
+            jsonSerializerOptions.TypeInfoResolverChain.Add(
+                jsonRegistration.Resolver.WithAddedModifier(jsonRegistration.Configure)
+            );
         }
 
         return jsonSerializerOptions;
     }
 
-    /// <summary>
-    /// Registers a relay wire record (<see cref="RelayCommand" />/<see cref="RelayCommandResult" />)
-    /// under its base type. The wire tag is the record's own
-    /// <see cref="IWireRecord.Kind" />, carried in the "Kind" property on the wire.
-    /// </summary>
-    public static void RegisterWireRecord<TBase, TDerived>(this JsonTypeInfo typeInfo)
-        where TDerived : TBase, IWireRecord =>
-        typeInfo.RegisterDerivedType(typeof(TBase), typeof(TDerived), TDerived.Kind, "Kind");
+    public static void RegisterRelayCommand<TCommand, TResult>(this JsonTypeInfo typeInfo)
+        where TCommand : RelayCommand, IWireRecord
+        where TResult : class
+    {
+        typeInfo.RegisterDerivedType(typeof(RelayCommand), typeof(TCommand), TCommand.Kind, "Kind");
+        typeInfo.RegisterDerivedType(
+            typeof(RelayCommandResult),
+            typeof(RelayCommandResult<TResult>),
+            TCommand.Kind + ".result",
+            "Kind"
+        );
+        typeInfo.RegisterDerivedType<CommandOutcome<TResult>, CommandOutcome<TResult>.Success>(
+            "success"
+        );
+        typeInfo.RegisterDerivedType<CommandOutcome<TResult>, CommandOutcome<TResult>.Error>(
+            "error"
+        );
+    }
 
     /// <summary>
     /// Registers a derived type under its base type with an explicit type discriminator,

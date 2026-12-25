@@ -6,6 +6,6 @@
     <PackageReference Include="ZLogger" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Reach.Relay.Abstractions\Reach.Relay.Abstractions.csproj" />
+    <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />
   </ItemGroup>
 </Project>

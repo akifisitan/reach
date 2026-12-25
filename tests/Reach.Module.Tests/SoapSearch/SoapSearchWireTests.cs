@@ -1,14 +1,43 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.DependencyInjection;
 using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Features.SoapSearchStart;
 using Reach.Module.SoapSearch.Features.SoapSearchStatus;
+using Reach.Module.Toolkit.ResultStore;
 using Reach.Relay;
 
 namespace Reach.Module.Tests.SoapSearch;
 
 internal sealed class SoapSearchWireTests
 {
+    [Test]
+    [Arguments(0)]
+    [Arguments(2)]
+    public async Task StartupRequiresExactlyOneResultHandler(int count)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(
+            WireJsonExtensions.CreateJsonSerializerOptions([new SoapSearchStartJsonRegistration()])
+        );
+        services.AddFeature(feature =>
+        {
+            feature.WithRelayCommandHandler<SoapSearchCommandHandler>();
+            for (var i = 0; i < count; i++)
+            {
+                feature.WithStoredCommandResult<SoapSearchResult>();
+            }
+        });
+
+        await using var provider = services.BuildServiceProvider();
+        var error = await Assert
+            .That(() => provider.ValidateMessageGraph())
+            .Throws<InvalidOperationException>();
+        await Assert
+            .That(error?.Message)
+            .Contains(count == 0 ? "No result handler" : "Multiple handlers");
+    }
+
     [Test]
     public async Task RoundTripsCommandsAndEnvelopeResultsThroughWireRegistration()
     {
@@ -39,26 +68,32 @@ internal sealed class SoapSearchWireTests
         );
         var relayInfo =
             (JsonTypeInfo<RelayCommandResult>)options.GetTypeInfo(typeof(RelayCommandResult));
-        var success = new SoapSearchCommandResult(
+        var success = new RelayCommandResult<SoapSearchResult>(
             command.Id,
-            new SoapSearchCommandOutcome.Success(result.Value)
+            new CommandOutcome<SoapSearchResult>.Success(result.Value)
         );
         var successJson = JsonSerializer.Serialize(success, relayInfo);
-        var completed = (SoapSearchCommandResult)
-            JsonSerializer.Deserialize(successJson, relayInfo)!;
+        using var document = JsonDocument.Parse(successJson);
         await Assert
-            .That(((SoapSearchCommandOutcome.Success)completed.Outcome).Value.Request)
+            .That(document.RootElement.GetProperty("Kind").GetString())
+            .IsEqualTo(SoapSearchCommand.Kind + ".result");
+        var completed =
+            (RelayCommandResult<SoapSearchResult>)
+                JsonSerializer.Deserialize(successJson, relayInfo)!;
+        await Assert
+            .That(((CommandOutcome<SoapSearchResult>.Success)completed.Outcome).Value.Request)
             .IsEqualTo(envelope);
         await Assert.That(completed.CommandId).IsEqualTo(command.Id);
 
-        var error = new SoapSearchCommandResult(
+        var error = new RelayCommandResult<SoapSearchResult>(
             command.Id,
-            new SoapSearchCommandOutcome.Error("Invalid settings")
+            new CommandOutcome<SoapSearchResult>.Error("Invalid settings")
         );
         var errorJson = JsonSerializer.Serialize(error, relayInfo);
-        var failed = (SoapSearchCommandResult)JsonSerializer.Deserialize(errorJson, relayInfo)!;
+        var failed =
+            (RelayCommandResult<SoapSearchResult>)JsonSerializer.Deserialize(errorJson, relayInfo)!;
         await Assert
-            .That(((SoapSearchCommandOutcome.Error)failed.Outcome).Message)
+            .That(((CommandOutcome<SoapSearchResult>.Error)failed.Outcome).Message)
             .IsEqualTo("Invalid settings");
         await Assert.That(failed.CommandId).IsEqualTo(command.Id);
 

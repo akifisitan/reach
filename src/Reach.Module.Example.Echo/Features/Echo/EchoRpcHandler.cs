@@ -5,12 +5,9 @@ namespace Reach.Module.Example.Echo.Features.Echo;
 internal sealed class EchoRpcHandler : RemoteCommandRpcHandler<EchoPayload, EchoCommand>
 {
     private readonly ILogger<EchoRpcHandler> _logger;
-    private readonly IResultStore<EchoCommandResult> _resultStore;
+    private readonly IResultStore<EchoResult> _resultStore;
 
-    public EchoRpcHandler(
-        ILogger<EchoRpcHandler> logger,
-        IResultStore<EchoCommandResult> resultStore
-    )
+    public EchoRpcHandler(ILogger<EchoRpcHandler> logger, IResultStore<EchoResult> resultStore)
     {
         _logger = logger;
         _resultStore = resultStore;

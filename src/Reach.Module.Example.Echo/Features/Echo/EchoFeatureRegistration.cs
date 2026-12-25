@@ -1,3 +1,5 @@
+using Reach.Module.Toolkit.ResultStore;
+
 namespace Reach.Module.Example.Echo.Features.Echo;
 
 internal static class EchoFeatureRegistration
@@ -13,7 +15,7 @@ internal static class EchoFeatureRegistration
                 .WithRemoteCommandRpcHandler<EchoRpcHandler>()
                 .WithRpcHandler<EchoPollHandler>()
                 .WithRelayCommandHandler<EchoCommandHandler>()
-                .WithRelayCommandResultHandler<EchoCommandResultHandler>()
+                .WithStoredCommandResult<EchoResult>()
         );
 
         return services;

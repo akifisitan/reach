@@ -60,6 +60,11 @@ The strategy is `Live`, `Archive`, or `Both`. The job ID returned by `start` is
 separate from the SIID. Results use the existing SQLite result store with a
 24-hour pending-job staleness threshold.
 
+After delivery, a configuration failure such as malformed metadata appears as
+`Error` with a message. A search that ran but found only part of an exchange
+returns its available envelope and diagnostics. Polling keeps those details
+even when the CLI reports a nonzero exit code.
+
 ## Search and extraction
 
 File discovery and ZIP entry filtering are adapted from Serara's
