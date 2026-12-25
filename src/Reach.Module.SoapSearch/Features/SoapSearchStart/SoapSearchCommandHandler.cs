@@ -17,19 +17,15 @@ internal sealed class SoapSearchCommandHandler
     {
         try
         {
-            return new(
-                command.Id,
-                await _searcher.Search(command.Request, cancellationToken).ConfigureAwait(false)
-            );
+            var result = await _searcher
+                .Search(command.Request, cancellationToken)
+                .ConfigureAwait(false);
+            return new(command.Id, new SoapSearchCommandOutcome.Success(result));
         }
         catch (SoapSearchConfigurationException ex)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new(
-                command.Id,
-                new(null, null, SoapSearchOutcome.IncompleteSearch, []),
-                ex.Message
-            );
+            return new(command.Id, new SoapSearchCommandOutcome.Error(ex.Message));
         }
     }
 }

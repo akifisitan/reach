@@ -77,9 +77,7 @@ internal sealed class RelayCommandResultQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(
-                $"An error occurred while picking from the queue ({ex.GetType().Name})"
-            );
+            _logger.ZLogError(ex, $"An error occurred while picking from the queue");
 
             await Task.Delay(_polling.ErrorDelay(), cancellationToken).ConfigureAwait(false);
 
@@ -108,9 +106,7 @@ internal sealed class RelayCommandResultQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogWarning(
-                $"An error occurred while processing result {value.CommandId} ({ex.GetType().Name})"
-            );
+            _logger.ZLogWarning(ex, $"An error occurred while processing result {value.CommandId}");
 
             return false;
         }
@@ -151,9 +147,7 @@ internal sealed class RelayCommandResultQueueProcessor
         }
         catch (Exception ex)
         {
-            _logger.ZLogError(
-                $"An error occurred while updating result {value.CommandId} ({ex.GetType().Name})"
-            );
+            _logger.ZLogError(ex, $"An error occurred while updating result {value.CommandId}");
         }
     }
 }

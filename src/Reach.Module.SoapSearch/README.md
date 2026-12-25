@@ -73,11 +73,12 @@ The search visits selected servers in order, live before archive. Inaccessible
 directories and unreadable files or ZIP entries produce errors while remaining
 sources are searched. Hidden, system, and reparse-point entries are skipped.
 
+The search reads log files and ZIP entries as UTF-8.
 Extraction matches the bracketed SIID immediately after the log header's ` - `
 using ordinal, case-sensitive equality. It recognizes these message prefixes:
 
-- `Servis request i aldı:` for the inbound request.
-- `Servis cevap verdi:` for the service response.
+- `Servis request i al` for the inbound request.
+- `Servis cevap ver` for the service response.
 
 Downstream client calls are ignored. The search retains the first complete inbound
 request and first complete service response for the SIID on each server. They may

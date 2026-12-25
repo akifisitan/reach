@@ -29,12 +29,9 @@ internal sealed class SoapSearcherTests
     }
 
     [Test]
-    [Arguments("utf-8")]
-    [Arguments("utf-8-bom")]
-    [Arguments("windows-1254")]
-    public async Task PreservesSanitizedRealLogEnvelopesAndReportsItsTruncatedRequest(
-        string encodingName
-    )
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task PreservesSanitizedRealLogEnvelopesAndReportsItsTruncatedRequest(bool emitBom)
     {
         using var fixture = new Fixture();
         var fixturePath = Path.Combine(
@@ -43,12 +40,7 @@ internal sealed class SoapSearcherTests
             "SanitizedSoapFixture.log.txt"
         );
         var log = await File.ReadAllTextAsync(fixturePath, Token);
-        var encoding = encodingName switch
-        {
-            "utf-8" => new UTF8Encoding(false, true),
-            "utf-8-bom" => new UTF8Encoding(true, true),
-            _ => CodePagesEncodingProvider.Instance.GetEncoding(1254)!,
-        };
+        var encoding = new UTF8Encoding(emitBom);
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
         await File.WriteAllTextAsync(path, log, encoding, Token);
 
@@ -77,95 +69,18 @@ internal sealed class SoapSearcherTests
     }
 
     [Test]
-    [Arguments("FFFE")]
-    [Arguments("FEFF")]
-    [Arguments("FFFE0000")]
-    [Arguments("0000FEFF")]
-    public async Task RejectsUnsupportedBomInPlainAndZipLogsInEveryMode(string hex)
-    {
-        var prefix = Convert.FromHexString(hex);
-        // A valid log after the prefix would be readable if the BOM were mistaken for log text.
-        foreach (var mode in new[] { "Auto", "UTF-8", "Windows-1254" })
-        {
-            using var fixture = new Fixture();
-            await fixture.WriteMetadata();
-            fixture.Options.ApplicationEncodings["application"] = mode;
-            var encoding =
-                mode == "Windows-1254"
-                    ? CodePagesEncodingProvider.Instance.GetEncoding(1254)!
-                    : Encoding.UTF8;
-            var bytes = prefix.Concat(encoding.GetBytes("\n" + Pair())).ToArray();
-            var path = Path.Combine(fixture.Live("server1"), "trace.log");
-            await File.WriteAllBytesAsync(path, bytes, Token);
-            await fixture.WriteZipBytes("server1", ("trace.log", End, bytes));
-
-            foreach (var strategy in new[] { SoapSearchStrategy.Live, SoapSearchStrategy.Archive })
-            {
-                var result = await fixture.Searcher.Search(
-                    fixture.Request() with
-                    {
-                        Strategy = strategy,
-                    },
-                    Token
-                );
-                await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.IncompleteSearch);
-                await Assert
-                    .That(result.Errors.Single().Message)
-                    .Contains("unsupported UTF-16 or UTF-32 BOM");
-            }
-        }
-    }
-
-    [Test]
-    public async Task MixedEncodingEvidenceIsReported()
-    {
-        using var fixture = new Fixture();
-        var path = Path.Combine(fixture.Live("server1"), "trace.log");
-        var utf8 = Encoding.UTF8.GetBytes(
-            SoapLogExtractorTests.Event("other", "Servis request i aldı:", "other")
-        );
-        var windows1254 = CodePagesEncodingProvider.Instance.GetEncoding(1254)!;
-        var content = windows1254.GetBytes(Pair(request: "İıçöğüş"));
-        await File.WriteAllBytesAsync(path, [.. utf8, .. content], Token);
-        var result = await fixture.Searcher.SearchFile(path, "target", Token);
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.IncompleteSearch);
-        await Assert.That(result.Errors.Single().Message).Contains("conflicts");
-    }
-
-    [Test]
-    public async Task ACompletePairDoesNotReadLaterEncodingConflicts()
-    {
-        using var fixture = new Fixture();
-        var path = Path.Combine(fixture.Live("server1"), "trace.log");
-        var utf8 = Encoding.UTF8.GetBytes(Pair(request: "İıçöğüş"));
-        var later = CodePagesEncodingProvider.Instance.GetEncoding(1254)!.GetBytes(Pair("other"));
-        await File.WriteAllBytesAsync(path, [.. utf8, .. later], Token);
-        var result = await fixture.Searcher.SearchFile(path, "target", Token);
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Errors.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task ApplicationOverrideAlsoAppliesToZipEntries()
+    public async Task MatchesAsciiMarkerPrefixesInUtf8ZipEntries()
     {
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
-        fixture.Options.ApplicationEncodings["APPLICATION"] = "Windows-1254";
-        var windows1254 = CodePagesEncodingProvider.Instance.GetEncoding(1254)!;
-        await fixture.WriteZipWithEncoding(
-            windows1254,
-            "server1",
-            ("trace.log", Start.AddHours(1), Pair(request: "İıçöğüş"))
-        );
+        var log = Pair(request: "İıçöğüş")
+            .Replace("Servis request i aldı:", "Servis request i al", StringComparison.Ordinal)
+            .Replace("Servis cevap verdi:", "Servis cevap ver", StringComparison.Ordinal);
+        await fixture.WriteZip("server1", ("trace.log", Start.AddHours(1), log));
         var request = fixture.Request() with { Strategy = SoapSearchStrategy.Archive };
         var result = await fixture.Searcher.Search(request, Token);
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Request!).Contains("İıçöğüş");
-
-        fixture.Options.ApplicationEncodings["APPLICATION"] = "UTF-8";
-        result = await fixture.Searcher.Search(request, Token);
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.IncompleteSearch);
-        await Assert.That(result.Errors.Single().Message).Contains("Invalid log bytes");
+        await Assert.That(result.Request).Contains("İıçöğüş");
     }
 
     [Test]
@@ -951,35 +866,9 @@ internal sealed class SoapSearcherTests
             return directory;
         }
 
-        public Task WriteZip(
+        public async Task WriteZip(
             string server,
             params (string Name, DateTimeOffset Time, string Content)[] entries
-        ) => WriteZipWithEncoding(new UTF8Encoding(false, true), server, entries);
-
-        public async Task WriteZipWithEncoding(
-            Encoding encoding,
-            string server,
-            params (string Name, DateTimeOffset Time, string Content)[] entries
-        ) =>
-            await WriteZipBytes(
-                server,
-                entries
-                    .Select(entry =>
-                        (
-                            entry.Name,
-                            entry.Time,
-                            encoding
-                                .GetPreamble()
-                                .Concat(encoding.GetBytes(entry.Content))
-                                .ToArray()
-                        )
-                    )
-                    .ToArray()
-            );
-
-        public async Task WriteZipBytes(
-            string server,
-            params (string Name, DateTimeOffset Time, byte[] Content)[] entries
         )
         {
             var directory = Path.Combine(
@@ -999,7 +888,7 @@ internal sealed class SoapSearcherTests
                 var entry = archive.CreateEntry(item.Name);
                 entry.LastWriteTime = item.Time.ToLocalTime();
                 await using var stream = await entry.OpenAsync(Token);
-                await stream.WriteAsync(item.Content, Token);
+                await stream.WriteAsync(Encoding.UTF8.GetBytes(item.Content), Token);
             }
         }
 

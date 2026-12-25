@@ -10,8 +10,6 @@ internal sealed class SoapSearchOptions
     public string LogPathPrefix { get; set; } = string.Empty;
     public int CreationTimeBufferInSeconds { get; set; }
     public int ZipCreationTimeBufferInSeconds { get; set; } = 5;
-    public Dictionary<string, string> ApplicationEncodings { get; set; } =
-        new(StringComparer.OrdinalIgnoreCase);
     public int MaxEnvelopeCharacters { get; set; } = SoapExtractionLimits.DefaultEnvelopeCharacters;
     public int? MaxFormattedCharacters { get; set; }
     public int MaxXmlDepth { get; set; } = SoapExtractionLimits.DefaultXmlDepth;

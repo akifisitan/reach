@@ -37,6 +37,31 @@ internal sealed class SoapSearchWireTests
         var result = new SoapSearchStatusResult.Success(
             new(envelope, null, SoapSearchOutcome.Partial, [new("file.log", "Missing response")])
         );
+        var relayInfo =
+            (JsonTypeInfo<RelayCommandResult>)options.GetTypeInfo(typeof(RelayCommandResult));
+        var success = new SoapSearchCommandResult(
+            command.Id,
+            new SoapSearchCommandOutcome.Success(result.Value)
+        );
+        var successJson = JsonSerializer.Serialize(success, relayInfo);
+        var completed = (SoapSearchCommandResult)
+            JsonSerializer.Deserialize(successJson, relayInfo)!;
+        await Assert
+            .That(((SoapSearchCommandOutcome.Success)completed.Outcome).Value.Request)
+            .IsEqualTo(envelope);
+        await Assert.That(completed.CommandId).IsEqualTo(command.Id);
+
+        var error = new SoapSearchCommandResult(
+            command.Id,
+            new SoapSearchCommandOutcome.Error("Invalid settings")
+        );
+        var errorJson = JsonSerializer.Serialize(error, relayInfo);
+        var failed = (SoapSearchCommandResult)JsonSerializer.Deserialize(errorJson, relayInfo)!;
+        await Assert
+            .That(((SoapSearchCommandOutcome.Error)failed.Outcome).Message)
+            .IsEqualTo("Invalid settings");
+        await Assert.That(failed.CommandId).IsEqualTo(command.Id);
+
         var resultInfo = (JsonTypeInfo<RpcResult>)options.GetTypeInfo(typeof(RpcResult));
         var json = JsonSerializer.Serialize(result, resultInfo);
         var restored = (SoapSearchStatusResult.Success)

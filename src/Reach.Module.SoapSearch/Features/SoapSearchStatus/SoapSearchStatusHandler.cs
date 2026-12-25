@@ -31,9 +31,9 @@ internal sealed class SoapSearchStatusHandler
             return new SoapSearchStatusResult.NotFound();
         }
 
-        if (value.Result is not null)
+        if (value.Result?.Outcome is SoapSearchCommandOutcome.Success success)
         {
-            return new SoapSearchStatusResult.Success(value.Result.Value);
+            return new SoapSearchStatusResult.Success(success.Value);
         }
 
         if (value.Status == ResultStoreStatus.Failed)

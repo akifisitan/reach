@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Reach.Module.SoapSearch.Discovery;
@@ -35,7 +34,6 @@ internal sealed class SoapSearcher
 
         var settings = GetSettings();
         var limits = settings.GetExtractionLimits();
-        var encoding = GetEncodingMode(settings, request.Application);
         var errors = new List<SoapSearchError>();
         var metadataPath = GetFullPath(settings.MetadataFilePath);
         List<WinApplicationMetadata> applications;
@@ -143,17 +141,15 @@ internal sealed class SoapSearcher
                                     enumerator,
                                     match,
                                     limits,
-                                    encoding,
                                     cancellationToken
                                 )
                                 .ConfigureAwait(false)
                             : await ReadLog(
                                     file.FilePath,
-                                    _ => new(OpenFile(file.FilePath)),
+                                    OpenFile(file.FilePath),
                                     request.Siid,
                                     match,
                                     limits,
-                                    encoding,
                                     false,
                                     cancellationToken
                                 )
@@ -212,77 +208,39 @@ internal sealed class SoapSearcher
         string path,
         string siid,
         CancellationToken cancellationToken = default
-    ) =>
-        ReadLog(
-            path,
-            _ => new(OpenFile(path)),
-            siid,
-            null,
-            GetSettings().GetExtractionLimits(),
-            SoapLogEncodingMode.Auto,
-            true,
-            cancellationToken
-        );
+    )
+    {
+        var limits = GetSettings().GetExtractionLimits();
+        return ReadLog(path, OpenFile(path), siid, null, limits, true, cancellationToken);
+    }
 
     private async Task<SoapSearchResult> ReadLog(
         string source,
-        Func<CancellationToken, ValueTask<Stream>> open,
+        Stream stream,
         string siid,
         SoapSearchResult? previous,
         SoapExtractionLimits limits,
-        SoapLogEncodingMode encoding,
         bool reportMissingSide,
         CancellationToken cancellationToken
     )
     {
-        async Task<SoapSearchResult> Read(bool windows1254)
-        {
-            var stream = await open(cancellationToken).ConfigureAwait(false);
-            await using var streamScope = stream.ConfigureAwait(false);
-            using var reader = new SoapLogReader(stream, windows1254);
-            return await _extractor
-                .ExtractCandidates(
-                    reader,
-                    siid,
-                    source,
-                    previous,
-                    limits,
-                    reportMissingSide,
-                    windows1254,
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-        }
-
-        try
-        {
-            try
-            {
-                return await Read(encoding == SoapLogEncodingMode.Windows1254)
-                    .ConfigureAwait(false);
-            }
-            catch (DecoderFallbackException) when (encoding == SoapLogEncodingMode.Auto)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                return await Read(windows1254: true).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is SoapLogEncodingException or DecoderFallbackException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var message =
-                ex is SoapLogEncodingException
-                    ? ex.Message
-                    : $"Invalid log bytes for the {encoding} encoding setting.";
-            return new(
-                previous?.Request,
-                previous?.Response,
-                previous?.Outcome == SoapSearchOutcome.Partial
-                    ? SoapSearchOutcome.Partial
-                    : SoapSearchOutcome.IncompleteSearch,
-                [new(source, message)]
-            );
-        }
+        await using var streamScope = stream.ConfigureAwait(false);
+        using var reader = new StreamReader(
+            stream,
+            detectEncodingFromByteOrderMarks: false,
+            leaveOpen: true
+        );
+        return await _extractor
+            .ExtractCandidates(
+                reader,
+                siid,
+                source,
+                previous,
+                limits,
+                reportMissingSide,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     private static Stream OpenFile(string path) =>
@@ -301,7 +259,6 @@ internal sealed class SoapSearcher
         WinFileEnumerator enumerator,
         SoapSearchResult? previous,
         SoapExtractionLimits limits,
-        SoapLogEncodingMode encoding,
         CancellationToken cancellationToken
     )
     {
@@ -323,11 +280,10 @@ internal sealed class SoapSearcher
             {
                 var result = await ReadLog(
                         source,
-                        async ct => await entry.OpenAsync(ct).ConfigureAwait(false),
+                        await entry.OpenAsync(cancellationToken).ConfigureAwait(false),
                         request.Siid,
                         match,
                         limits,
-                        encoding,
                         false,
                         cancellationToken
                     )
@@ -391,26 +347,5 @@ internal sealed class SoapSearcher
         {
             throw new SoapSearchConfigurationException("The configured SOAP log path is invalid.");
         }
-    }
-
-    private static SoapLogEncodingMode GetEncodingMode(
-        SoapSearchOptions settings,
-        string application
-    )
-    {
-        var configured = settings
-            .ApplicationEncodings.FirstOrDefault(x =>
-                x.Key.Equals(application, StringComparison.OrdinalIgnoreCase)
-            )
-            .Value;
-        return configured?.Trim().ToUpperInvariant() switch
-        {
-            null or "AUTO" => SoapLogEncodingMode.Auto,
-            "UTF-8" or "UTF8" => SoapLogEncodingMode.Utf8,
-            "WINDOWS-1254" or "CP1254" => SoapLogEncodingMode.Windows1254,
-            _ => throw new SoapSearchConfigurationException(
-                "SOAP log encoding must be Auto, UTF-8 or Windows-1254."
-            ),
-        };
     }
 }

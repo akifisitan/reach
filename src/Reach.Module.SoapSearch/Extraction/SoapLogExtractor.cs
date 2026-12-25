@@ -7,8 +7,8 @@ namespace Reach.Module.SoapSearch.Extraction;
 
 internal sealed partial class SoapLogExtractor
 {
-    private const string RequestMarker = "Servis request i aldı:";
-    private const string ResponseMarker = "Servis cevap verdi:";
+    private const string RequestMarker = "Servis request i al";
+    private const string ResponseMarker = "Servis cevap ver";
     private readonly ISoapEnvelopeFormatter _formatter;
 
     public SoapLogExtractor(ISoapEnvelopeFormatter formatter)
@@ -22,47 +22,24 @@ internal sealed partial class SoapLogExtractor
         string source = "log",
         CancellationToken cancellationToken = default
     ) =>
-        ExtractCore(
+        ExtractCandidates(
             reader,
             siid,
             source,
             null,
-            true,
             SoapExtractionLimits.Default,
-            false,
+            true,
             cancellationToken
         );
 
     // Candidates belong to one server. Archive and rotation order can put a response first.
-    public Task<SoapSearchResult> ExtractCandidates(
+    public async Task<SoapSearchResult> ExtractCandidates(
         TextReader reader,
         string siid,
         string source,
         SoapSearchResult? previous,
         SoapExtractionLimits limits,
         bool reportMissingSide,
-        bool windows1254,
-        CancellationToken cancellationToken
-    ) =>
-        ExtractCore(
-            reader,
-            siid,
-            source,
-            previous,
-            reportMissingSide,
-            limits,
-            windows1254,
-            cancellationToken
-        );
-
-    private async Task<SoapSearchResult> ExtractCore(
-        TextReader reader,
-        string siid,
-        string source,
-        SoapSearchResult? previous,
-        bool reportMissingSide,
-        SoapExtractionLimits limits,
-        bool windows1254,
         CancellationToken cancellationToken
     )
     {
@@ -135,11 +112,6 @@ internal sealed partial class SoapLogExtractor
             {
                 lineNumber++;
                 var text = line.Text.Span;
-                if (windows1254)
-                {
-                    SoapLogEncoding.CheckWindows1254Evidence(text);
-                }
-
                 if (eventText is null && !text.Contains(siid, StringComparison.Ordinal))
                 {
                     continue;

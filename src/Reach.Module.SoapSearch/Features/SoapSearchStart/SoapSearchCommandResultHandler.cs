@@ -17,16 +17,20 @@ internal sealed class SoapSearchCommandResultHandler
         CancellationToken cancellationToken
     )
     {
-        if (result.Error is { } error)
+        switch (result.Outcome)
         {
-            await _resultStore
-                .TrySetAsFailed(result.CommandId, error, cancellationToken)
-                .ConfigureAwait(false);
+            case SoapSearchCommandOutcome.Success:
+                await _resultStore
+                    .TrySetAsComplete(result, cancellationToken)
+                    .ConfigureAwait(false);
+                break;
+            case SoapSearchCommandOutcome.Error error:
+                await _resultStore
+                    .TrySetAsFailed(result.CommandId, error.Message, cancellationToken)
+                    .ConfigureAwait(false);
+                break;
         }
-        else
-        {
-            await _resultStore.TrySetAsComplete(result, cancellationToken).ConfigureAwait(false);
-        }
+
         return new();
     }
 }
