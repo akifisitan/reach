@@ -9,7 +9,54 @@ internal sealed class DevSession : IAsyncDisposable
     private readonly List<Process> daemons = [];
     private readonly string repo;
     private readonly string reachExe;
-    private readonly string remoteExe;
+    private string remoteExe;
+    private Process? local;
+    private Process? remote;
+
+    public string IsolateRemote()
+    {
+        var source = Path.GetDirectoryName(remoteExe)!;
+        var target = Directory.CreateDirectory(Path.Combine(Root, "agent")).FullName;
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
+        remoteExe = Path.Combine(target, Path.GetFileName(remoteExe));
+        return target;
+    }
+
+    public void StartRemote()
+    {
+        if (remote is { HasExited: false })
+        {
+            throw new InvalidOperationException("Agent already running.");
+        }
+        remote = StartDaemon(remoteExe);
+    }
+
+    private async Task Stop(Process process, CancellationToken ct)
+    {
+        Record($"Stopping {process.Id}");
+        process.Kill(entireProcessTree: true);
+        await process.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(15), ct);
+        daemons.Remove(process);
+        process.Dispose();
+    }
+
+    public async Task RestartRemote(CancellationToken ct)
+    {
+        await Stop(remote!, ct);
+        remote = null;
+        StartRemote();
+    }
+
+    public async Task RestartLocal(CancellationToken ct)
+    {
+        await Stop(local!, ct);
+        local = StartDaemon(reachExe);
+        await WaitUntilReady(ct);
+    }
+
     private readonly string mockExe;
     public string Root { get; }
     public bool KeepLogs { get; set; }
@@ -34,15 +81,23 @@ internal sealed class DevSession : IAsyncDisposable
         mockExe = Binary("tools/Reach.Mock.ConfluenceApi", "Reach.Mock.ConfluenceApi");
     }
 
-    public async Task Start(CancellationToken ct, bool printDetails = false)
+    public async Task Start(
+        CancellationToken ct,
+        bool printDetails = false,
+        bool startRemote = true,
+        Func<Uri, CancellationToken, Task<Uri>>? proxy = null
+    )
     {
         var mockInfo = CreateStartInfo(mockExe, ["--port", "0"], redirect: false);
         mockInfo.RedirectStandardOutput = true;
         var mock = StartSessionProcess(mockInfo);
         var mockUrl = await WaitForMock(mock, ct);
-        await PrepareSession(Root, mockUrl);
-        var local = StartDaemon(reachExe);
-        var remote = StartDaemon(remoteExe);
+        await PrepareSession(Root, proxy is null ? mockUrl : await proxy(mockUrl, ct));
+        local = StartDaemon(reachExe);
+        if (startRemote)
+        {
+            StartRemote();
+        }
         await WaitUntilReady(ct);
         if (printDetails)
         {
@@ -50,7 +105,7 @@ internal sealed class DevSession : IAsyncDisposable
             Console.WriteLine($"REACH_CLI={reachExe}");
             Console.WriteLine($"REACH_MOCK_CONFLUENCE_URL={mockUrl}");
             Console.WriteLine(
-                $"PIDs: local={local.Id}, remote={remote.Id}, confluenceMock={mock.Id}"
+                $"PIDs: local={local.Id}, remote={remote?.Id}, confluenceMock={mock.Id}"
             );
         }
     }
@@ -58,11 +113,12 @@ internal sealed class DevSession : IAsyncDisposable
     public async Task<(string Output, string Error)> Run(
         string[] args,
         CancellationToken ct,
-        int expectedCode = 0
+        int? expectedCode = 0
     )
     {
+        Record($"Running {string.Join(' ', args.Take(2))}");
         var result = await RunCaptured(reachExe, args, ct);
-        if (result.Code != expectedCode)
+        if (expectedCode.HasValue && result.Code != expectedCode)
         {
             throw new InvalidOperationException(
                 $"reach {string.Join(' ', args)} exited with {result.Code}, expected {expectedCode}. {result.Output} {result.Error}"
@@ -209,10 +265,24 @@ internal sealed class DevSession : IAsyncDisposable
         return process;
     }
 
+    private readonly Lock actionLock = new();
+
+    public void Record(string action)
+    {
+        lock (actionLock)
+        {
+            File.AppendAllText(
+                Path.Combine(Root, "actions.log"),
+                $"{DateTimeOffset.UtcNow:O} {action}{Environment.NewLine}"
+            );
+        }
+    }
+
     private Process StartSessionProcess(ProcessStartInfo info)
     {
         var process = Process.Start(info)!;
         daemons.Add(process);
+        Record($"Started {Path.GetFileName(info.FileName)} {process.Id}");
         return process;
     }
 

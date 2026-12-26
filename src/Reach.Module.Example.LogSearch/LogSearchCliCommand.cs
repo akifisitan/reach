@@ -20,7 +20,7 @@ internal sealed class LogSearchCliCommand : IRootCliCommand
 
     public Command CreateCommand(ICliCommandExecutor executor)
     {
-        var command = new Command("search", "Search files and check search job status");
+        var command = new Command("logsearch", "Search files and check search job status");
         _searchStart.AddTo(command, executor);
         _searchStatus.AddTo(command, executor);
         return command;

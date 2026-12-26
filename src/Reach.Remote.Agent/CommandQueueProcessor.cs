@@ -12,24 +12,27 @@ internal sealed class CommandQueueProcessor
 {
     private readonly ILogger<CommandQueueProcessor> _logger;
     private readonly IDurableQueue<RelayCommand> _commandQueue;
-    private readonly IHandlerDispatcher<RelayCommand, RelayCommandResult> _handlerDispatcher;
+    private readonly IHandlerResolver<RelayCommand, RelayCommandResult> _handlerResolver;
     private readonly CommandResultOutbox _commandResultOutbox;
     private readonly ResiliencePipeline _retryPipeline;
-    private readonly WorkerPollingOptions _polling;
+    private readonly WorkerPollingOptions _workerPollingOptions;
+    private readonly DurableQueueOptions _durableQueueOptions;
 
     public CommandQueueProcessor(
         ILogger<CommandQueueProcessor> logger,
         IDurableQueue<RelayCommand> commandQueue,
-        IHandlerDispatcher<RelayCommand, RelayCommandResult> handlerDispatcher,
+        IHandlerResolver<RelayCommand, RelayCommandResult> handlerResolver,
         CommandResultOutbox commandResultOutbox,
         ResiliencePipelineProvider<string> resiliencePipelineProvider,
-        IOptions<WorkerPollingOptions> polling
+        IOptions<WorkerPollingOptions> pollingOptions,
+        IOptions<DurableQueueOptions> queueOptions
     )
     {
         _logger = logger;
-        _polling = polling.Value;
+        _workerPollingOptions = pollingOptions.Value;
+        _durableQueueOptions = queueOptions.Value;
         _commandQueue = commandQueue;
-        _handlerDispatcher = handlerDispatcher;
+        _handlerResolver = handlerResolver;
         _commandResultOutbox = commandResultOutbox;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(RetryPolicyNames.Default);
     }
@@ -38,20 +41,24 @@ internal sealed class CommandQueueProcessor
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var command = await PickFromQueue(isForRetry, cancellationToken);
+            var queueItem = await PickFromQueue(isForRetry, cancellationToken);
 
-            if (command is null)
+            if (queueItem is null)
             {
                 continue;
             }
 
-            var result = await ProcessCommand(command, cancellationToken);
+            var result = await ProcessCommand(
+                queueItem.Payload,
+                queueItem.Attempt,
+                cancellationToken
+            );
 
-            await MarkAsComplete(command, result, cancellationToken);
+            await MarkAsComplete(queueItem.Payload, result, cancellationToken);
         }
     }
 
-    private async Task<RelayCommand?> PickFromQueue(
+    private async Task<QueueItem<RelayCommand>?> PickFromQueue(
         bool isForRetry,
         CancellationToken cancellationToken
     )
@@ -64,7 +71,7 @@ internal sealed class CommandQueueProcessor
 
             if (command is null)
             {
-                await Task.Delay(_polling.IdleDelay(), cancellationToken);
+                await Task.Delay(_workerPollingOptions.IdleDelay(), cancellationToken);
 
                 return null;
             }
@@ -81,7 +88,7 @@ internal sealed class CommandQueueProcessor
                 $"An error occurred while picking from the queue ({ex.GetType().Name})"
             );
 
-            await Task.Delay(_polling.ErrorDelay(), cancellationToken);
+            await Task.Delay(_workerPollingOptions.ErrorDelay(), cancellationToken);
 
             return null;
         }
@@ -89,12 +96,14 @@ internal sealed class CommandQueueProcessor
 
     private async Task<RelayCommandResult?> ProcessCommand(
         RelayCommand command,
+        int attempt,
         CancellationToken cancellationToken
     )
     {
+        var handler = (IRelayCommandHandler)_handlerResolver.Resolve(command);
         try
         {
-            var commandResult = await _handlerDispatcher.Handle(command, cancellationToken);
+            var commandResult = await handler.Handle(command, cancellationToken);
 
             _logger.ZLogDebug($"Handled command {command.Id}");
 
@@ -110,6 +119,10 @@ internal sealed class CommandQueueProcessor
                 $"An error occurred while handling command {command.Id} ({ex.GetType().Name})"
             );
 
+            if (attempt >= _durableQueueOptions.MaxTryCount)
+            {
+                return handler.Error(command, $"Remote execution failed after {attempt} attempts.");
+            }
             return null;
         }
     }

@@ -47,7 +47,7 @@ internal sealed class RemoteClockTests
         var t3 = t1.AddMilliseconds(160);
         var clock = new MutableTimeProvider(t1);
 
-        var resultStore = new MemoryResultStore<ClockMeasurement>(TimeSpan.MaxValue, clock);
+        var resultStore = new MemoryResultStore<ClockMeasurement>(clock);
         await resultStore.Insert("cmd-1", token);
         clock.UtcNow = t1.AddMilliseconds(310);
 
@@ -81,7 +81,7 @@ internal sealed class RemoteClockTests
         var t1 = new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
         var clock = new MutableTimeProvider(t1.AddMilliseconds(50));
 
-        var resultStore = new MemoryResultStore<ClockMeasurement>(TimeSpan.MaxValue, clock);
+        var resultStore = new MemoryResultStore<ClockMeasurement>(clock);
         await resultStore.Insert("cmd-err", token);
 
         IHandler<RelayCommandResult, Unit> handler = new ClockCommandResultHandler(

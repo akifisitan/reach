@@ -125,12 +125,10 @@ public sealed class ModuleFeatureBuilder
     public ModuleFeatureBuilder WithRelayCommandHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler
     >()
-        where THandler : class,
-            IHandlerMetadata,
-            IHandler<RelayCommand, RelayCommandResult>,
-            IRelayWireRegistration
+        where THandler : class, IHandlerMetadata, IRelayCommandHandler, IRelayWireRegistration
     {
         RegisterWireTypes(THandler.Register, relay: true);
+
         return WithHandler<THandler, RelayCommand, RelayCommandResult>(ModuleHost.RemoteAgent);
     }
 

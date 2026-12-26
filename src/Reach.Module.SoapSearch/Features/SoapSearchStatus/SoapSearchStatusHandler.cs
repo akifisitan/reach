@@ -6,15 +6,10 @@ internal sealed class SoapSearchStatusHandler
     : CommandStatusHandler<SoapSearchStatusPayload, SoapSearchResult>
 {
     private readonly IResultStore<SoapSearchResult> _resultStore;
-    private readonly TimeProvider _timeProvider;
 
-    public SoapSearchStatusHandler(
-        IResultStore<SoapSearchResult> resultStore,
-        TimeProvider timeProvider
-    )
+    public SoapSearchStatusHandler(IResultStore<SoapSearchResult> resultStore)
     {
         _resultStore = resultStore;
-        _timeProvider = timeProvider;
     }
 
     protected override async Task<CommandStatus<SoapSearchResult>> Handle(
@@ -40,8 +35,6 @@ internal sealed class SoapSearchStatusHandler
             return Error(value.ErrorMessage ?? "Search failed");
         }
 
-        return _timeProvider.GetLocalNow() - value.CreationTime > _resultStore.StalenessThreshold
-            ? Expired()
-            : Ongoing();
+        return Ongoing();
     }
 }

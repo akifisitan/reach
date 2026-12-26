@@ -2,11 +2,13 @@ using System.Data.Common;
 
 namespace Reach.Infra.DurableQueue;
 
+public sealed record QueueItem<T>(T Payload, int Attempt);
+
 public interface IDurableQueue<T>
 {
     Task Enqueue(T value, CancellationToken cancellationToken);
-    Task<T?> Pick(CancellationToken cancellationToken);
-    Task<T?> PickForRetry(CancellationToken cancellationToken);
+    Task<QueueItem<T>?> Pick(CancellationToken cancellationToken);
+    Task<QueueItem<T>?> PickForRetry(CancellationToken cancellationToken);
     Task Complete(T value, CancellationToken cancellationToken);
     Task Complete(
         T value,

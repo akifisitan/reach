@@ -16,14 +16,28 @@ internal sealed class FileSearcher : IFileSearcher
 
     public async Task<SearchFileResult> Search(string query, CancellationToken cancellationToken)
     {
-        _logger.ZLogInformation($"Searching in file for {query}...");
-
-        await Task.Delay(Random.Shared.Next(1500, 5000), cancellationToken).ConfigureAwait(false);
-
-        var result = new SearchFileResult(Guid.NewGuid().ToString(), Random.Shared.Next(1, 999999));
-
-        _logger.ZLogInformation($"Search complete: {result}");
-
-        return result;
+        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        cancellationToken.ThrowIfCancellationRequested();
+        var lines = 0;
+        var total = 0;
+        var matches = new List<SearchMatch>();
+        var path = Path.Combine(AppContext.BaseDirectory, "sample.txt");
+        await foreach (
+            var line in File.ReadLinesAsync(path, cancellationToken).ConfigureAwait(false)
+        )
+        {
+            lines++;
+            if (!line.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            total++;
+            if (matches.Count < 100)
+            {
+                matches.Add(new(lines, line));
+            }
+        }
+        _logger.ZLogDebug($"Found {total} matching lines");
+        return new(lines, total, matches.ToArray());
     }
 }

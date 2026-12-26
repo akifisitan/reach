@@ -24,10 +24,17 @@ internal sealed class SearchFileCommandHandler
     {
         _logger.ZLogInformation($"Running server execute for {command}");
 
-        var result = await _fileSearcher
-            .Search(command.Query, cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            var result = await _fileSearcher
+                .Search(command.Query, cancellationToken)
+                .ConfigureAwait(false);
 
-        return Success(result);
+            return Success(result);
+        }
+        catch (FileNotFoundException)
+        {
+            return Error("Sample log not found.");
+        }
     }
 }

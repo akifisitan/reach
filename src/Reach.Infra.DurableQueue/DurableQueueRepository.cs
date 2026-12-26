@@ -23,7 +23,9 @@ internal interface IDurableQueueRepository : IDbInitializable
 internal sealed class DurableQueueRepository : IDurableQueueRepository
 {
     private readonly string _tableName;
+    private readonly TimeProvider _timeProvider;
     private readonly int _maxTryCount;
+    private readonly TimeSpan _retryDelay;
     private readonly DbConnectionFactory _dbConnectionFactory;
     private readonly ILogger<DurableQueueRepository> _logger;
 
@@ -33,13 +35,17 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
     public DurableQueueRepository(
         DbConnectionFactory dbConnectionFactory,
         ILogger<DurableQueueRepository> logger,
+        TimeProvider timeProvider,
+        DurableQueueTable table,
         IOptions<DurableQueueOptions> options
     )
     {
+        _timeProvider = timeProvider;
         _dbConnectionFactory = dbConnectionFactory;
         _logger = logger;
-        _tableName = options.Value.TableName;
+        _tableName = table.Name;
         _maxTryCount = options.Value.MaxTryCount;
+        _retryDelay = options.Value.RetryDelay;
     }
 
     public void EnsureCreated()
@@ -74,9 +80,9 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
             """,
             new
             {
-                RetryStatus = QueueRecordStatus.Error,
+                RetryStatus = QueueRecordStatus.RetryScheduled,
                 ProcessingStatus = QueueRecordStatus.Processing,
-                Now = DateTimeOffset.Now.ToIsoString(),
+                Now = _timeProvider.GetLocalNow().ToIsoString(),
             }
         );
     }
@@ -99,9 +105,9 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                     new
                     {
                         Id = item.Id,
-                        Status = QueueRecordStatus.New,
+                        Status = QueueRecordStatus.Pending,
                         EventData = item.Data,
-                        CreationTime = DateTimeOffset.Now.ToIsoString(),
+                        CreationTime = _timeProvider.GetLocalNow().ToIsoString(),
                         TryCount = 0,
                     }
                 )
@@ -128,7 +134,6 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                     FROM {_tableName}
                     WHERE 1=1
                     AND status = $Status
-                    AND creation_time >= $CreationTime
                     AND try_count = 0
                     ORDER BY id
                     LIMIT 1
@@ -140,10 +145,9 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                 """,
                 new
                 {
-                    Status = QueueRecordStatus.New,
-                    CreationTime = DateTimeOffset.Now.Subtract(TimeSpan.FromDays(1)).ToIsoString(),
+                    Status = QueueRecordStatus.Pending,
                     NextStatus = QueueRecordStatus.Processing,
-                    NextLastTryTime = DateTimeOffset.Now.ToIsoString(),
+                    NextLastTryTime = _timeProvider.GetLocalNow().ToIsoString(),
                 }
             )
             .ConfigureAwait(false);
@@ -178,10 +182,10 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                 """,
                 new
                 {
-                    Status = QueueRecordStatus.Error,
-                    NextTryTime = DateTimeOffset.Now.ToIsoString(),
+                    Status = QueueRecordStatus.RetryScheduled,
+                    NextTryTime = _timeProvider.GetLocalNow().ToIsoString(),
                     UpdatedStatus = QueueRecordStatus.Processing,
-                    UpdatedLastTryTime = DateTimeOffset.Now.ToIsoString(),
+                    UpdatedLastTryTime = _timeProvider.GetLocalNow().ToIsoString(),
                 }
             )
             .ConfigureAwait(false);
@@ -215,8 +219,8 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
             new
             {
                 Id = id,
-                Status = QueueRecordStatus.Success,
-                CompletionTime = DateTimeOffset.Now.ToIsoString(),
+                Status = QueueRecordStatus.Completed,
+                CompletionTime = _timeProvider.GetLocalNow().ToIsoString(),
             },
             transaction: transaction
         );
@@ -255,7 +259,7 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                     SET status = $Status, next_try_time = NULL
                     WHERE id = $Id
                     """,
-                    new { Id = id, Status = QueueRecordStatus.Expired },
+                    new { Id = id, Status = QueueRecordStatus.Failed },
                     transaction: transaction
                 )
                 .ConfigureAwait(false);
@@ -272,9 +276,10 @@ internal sealed class DurableQueueRepository : IDurableQueueRepository
                     new
                     {
                         Id = id,
-                        Status = QueueRecordStatus.Error,
-                        NextTryTime = DateTimeOffset
-                            .Now.Add(TimeSpan.FromSeconds(10 * item.TryCount))
+                        Status = QueueRecordStatus.RetryScheduled,
+                        NextTryTime = _timeProvider
+                            .GetLocalNow()
+                            .Add(_retryDelay * item.TryCount)
                             .ToIsoString(),
                     },
                     transaction: transaction
@@ -329,11 +334,11 @@ internal sealed record QueueRecord(
 
 internal enum QueueRecordStatus
 {
-    New = 0,
+    Pending = 0,
     Processing = 1,
-    Success = 2,
-    Error = 3,
-    Expired = 4,
+    Completed = 2,
+    RetryScheduled = 3,
+    Failed = 4,
 }
 
 internal sealed record EnqueueRecord(string Id, string Data);

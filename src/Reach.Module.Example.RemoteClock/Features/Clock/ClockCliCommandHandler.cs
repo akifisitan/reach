@@ -135,12 +135,6 @@ internal sealed class ClockCliCommandHandler
                     return null;
                 }
 
-                if (pollResult is CommandStatus<ClockMeasurement>.Expired)
-                {
-                    _consoleWriter.WriteLine($"Sample {sampleIndex}/{totalSamples} expired.");
-                    return null;
-                }
-
                 if (pollResult is not CommandStatus<ClockMeasurement>.Success pollSuccess)
                 {
                     throw new NotSupportedException(

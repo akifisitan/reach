@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/Reach.Infra.DurableQueue/Reach.Infra.DurableQueue.csproj" />
+    <Compile Include="../../scripts/dev-session.cs" />
+    <ProjectReference Include="../../src/Reach.Infra.Credentials/Reach.Infra.Credentials.csproj" />
+    <ProjectReference
+      Include="../../src/Reach.Local.App/Reach.Local.App.csproj"
+      ReferenceOutputAssembly="false"
+    />
+    <ProjectReference
+      Include="../../src/Reach.Remote.Agent/Reach.Remote.Agent.csproj"
+      ReferenceOutputAssembly="false"
+    />
+    <ProjectReference
+      Include="../../tools/Reach.Mock.ConfluenceApi/Reach.Mock.ConfluenceApi.csproj"
+      ReferenceOutputAssembly="false"
+    />
+  </ItemGroup>
+</Project>

@@ -9,7 +9,7 @@ public static class Extensions
     )
     {
         services.AddSingleton(sp => new WireTypeRegistry(host, sp.GetServices<WireRegistration>()));
-        services.TryAddSingleton(typeof(IHandlerDispatcher<,>), typeof(HandlerDispatcher<,>));
+        services.TryAddSingleton(typeof(IHandlerResolver<,>), typeof(HandlerResolver<,>));
         configure(new ModuleBuilder(services, host));
         return services;
     }

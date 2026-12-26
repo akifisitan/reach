@@ -8,7 +8,8 @@ internal sealed class LocalCliExecutor : ICliCommandExecutor
     {
         using var host = LocalCliStartup.CreateHost();
         var result = await host
-            .Services.GetRequiredService<IHandlerDispatcher<CliCommandPayload, CliCommandResult>>()
+            .Services.GetRequiredService<IHandlerResolver<CliCommandPayload, CliCommandResult>>()
+            .Resolve(payload)
             .Handle(payload, cancellationToken)
             .ConfigureAwait(false);
         return result.StatusCode;

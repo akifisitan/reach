@@ -7,8 +7,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddSqliteResultStore<TResult>(
         this IServiceCollection services,
-        string tableName,
-        TimeSpan stalenessThreshold
+        string tableName
     )
         where TResult : class
     {
@@ -17,7 +16,6 @@ public static class ServiceCollectionExtensions
             .Configure(options =>
             {
                 options.TableName = tableName;
-                options.StalenessThreshold = stalenessThreshold;
             })
             .WithValidator<
                 SqliteResultStoreOptions<TResult>,

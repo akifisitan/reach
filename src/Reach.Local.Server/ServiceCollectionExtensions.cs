@@ -26,12 +26,11 @@ internal static class ServiceCollectionExtensions
 
         services.AddDurableQueue<RelayCommandResult>(
             x => x.CommandId,
-            x =>
-            {
-                x.MaxTryCount = 4;
-                x.TableName = "relay_command_result_queue";
-            }
+            "relay_command_result_queue"
         );
+        services
+            .AddOptions<DurableQueueOptions>()
+            .Bind(configuration.GetSection(nameof(DurableQueueOptions)));
 
         services.AddResilience(configuration);
 

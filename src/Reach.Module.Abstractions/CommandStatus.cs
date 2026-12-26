@@ -10,8 +10,6 @@ public abstract record CommandStatus<T> : RpcResult
 
     public sealed record Success(T Value) : CommandStatus<T>;
 
-    public sealed record Expired : CommandStatus<T>;
-
     public sealed record Error(string Message) : CommandStatus<T>;
 }
 
@@ -28,8 +26,6 @@ public abstract class CommandStatusHandler<TPayload, T>
     protected static CommandStatus<T> Ongoing() => new CommandStatus<T>.Ongoing();
 
     protected static CommandStatus<T> Success(T value) => new CommandStatus<T>.Success(value);
-
-    protected static CommandStatus<T> Expired() => new CommandStatus<T>.Expired();
 
     protected static CommandStatus<T> Error(string message) => new CommandStatus<T>.Error(message);
 }

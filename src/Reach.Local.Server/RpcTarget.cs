@@ -7,19 +7,19 @@ namespace Reach.Local.Server;
 
 internal sealed class RpcTarget
 {
-    private readonly IHandlerDispatcher<RpcPayload, RpcResult> _handlerDispatcher;
+    private readonly IHandlerResolver<RpcPayload, RpcResult> _handlerResolver;
     private readonly IRpcPayloadSerializer _payloadSerializer;
     private readonly ResiliencePipeline _chaosPipeline;
     private readonly RemoteCommandCoordinator _remoteCommandCoordinator;
 
     public RpcTarget(
-        IHandlerDispatcher<RpcPayload, RpcResult> handlerDispatcher,
+        IHandlerResolver<RpcPayload, RpcResult> handlerResolver,
         IRpcPayloadSerializer payloadSerializer,
         ResiliencePipelineProvider<string> resiliencePipelineProvider,
         RemoteCommandCoordinator remoteCommandCoordinator
     )
     {
-        _handlerDispatcher = handlerDispatcher;
+        _handlerResolver = handlerResolver;
         _payloadSerializer = payloadSerializer;
         _chaosPipeline = resiliencePipelineProvider.GetPipeline(ChaosPolicyNames.RpcTransport);
         _remoteCommandCoordinator = remoteCommandCoordinator;
@@ -31,7 +31,7 @@ internal sealed class RpcTarget
 
         var result = await _chaosPipeline
             .ExecuteAsync(
-                ct => new ValueTask<RpcResult>(_handlerDispatcher.Handle(value, ct)),
+                ct => new ValueTask<RpcResult>(_handlerResolver.Resolve(value).Handle(value, ct)),
                 cancellationToken
             )
             .ConfigureAwait(false);

@@ -27,12 +27,12 @@ internal sealed class LogSearchStartCliCommandHandler
     {
         try
         {
-            var startPayload = new LogSearchStartPayload(
-                payload.Query,
-                payload.ServerName,
-                payload.StartTime,
-                payload.EndTime
-            );
+            if (string.IsNullOrWhiteSpace(payload.Query))
+            {
+                _consoleWriter.WriteLine("Query must contain text.");
+                return new(1);
+            }
+            var startPayload = new LogSearchStartPayload(payload.Query);
 
             var result = await _rpcClient
                 .Invoke<LogSearchStartPayload, RemoteCommandSubmissionResult>(
@@ -53,7 +53,7 @@ internal sealed class LogSearchStartCliCommandHandler
                 throw new NotSupportedException();
             }
 
-            _consoleWriter.WriteLine($"Can poll with {accepted.CorrelationId}");
+            _consoleWriter.WriteLine($"Search submitted. Correlation ID: {accepted.CorrelationId}");
 
             return new(0);
         }

@@ -14,6 +14,5 @@ internal sealed partial class ClockJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(CommandStatus<ClockMeasurement>.NotFound))]
 [JsonSerializable(typeof(CommandStatus<ClockMeasurement>.Ongoing))]
 [JsonSerializable(typeof(CommandStatus<ClockMeasurement>.Success))]
-[JsonSerializable(typeof(CommandStatus<ClockMeasurement>.Expired))]
 [JsonSerializable(typeof(CommandStatus<ClockMeasurement>.Error))]
 internal sealed partial class ClockPollJsonContext : JsonSerializerContext;

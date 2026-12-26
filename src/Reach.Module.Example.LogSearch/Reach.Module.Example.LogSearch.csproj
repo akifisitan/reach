@@ -7,6 +7,11 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ZLogger" />
+    <None
+      Update="sample.txt"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest"
+    />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />

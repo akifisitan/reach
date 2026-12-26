@@ -1,0 +1,4 @@
+INFO Application started
+ERROR Connection refused
+WARN Retrying connection
+ERROR Connection timeout

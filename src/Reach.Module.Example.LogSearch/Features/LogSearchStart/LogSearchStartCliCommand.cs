@@ -10,43 +10,16 @@ internal sealed class LogSearchStartCliCommand : IChildCliCommand
 
         command.Subcommands.Add(searchStartCommand);
 
-        var serverNameOption = new Option<string>("--server-name", "-s")
-        {
-            Description = "Server Name",
-            Required = true,
-        };
-
         var queryOption = new Option<string>("--query", "-q")
         {
             Description = "Query to search for",
             Required = true,
         };
 
-        var startTimeOption = new Option<DateTimeOffset>("--start-time", "-start")
-        {
-            Description = "Start time",
-            Required = false,
-            DefaultValueFactory = x => DateTimeOffset.Now,
-        };
-
-        var endTimeOption = new Option<DateTimeOffset>("--end-time", "-end")
-        {
-            Description = "End time",
-            Required = false,
-            DefaultValueFactory = x => DateTimeOffset.Now,
-        };
-
-        searchStartCommand.Add(serverNameOption);
         searchStartCommand.Add(queryOption);
-        searchStartCommand.Add(startTimeOption);
-        searchStartCommand.Add(endTimeOption);
-
         searchStartCommand.SetPayloadAction(
             parseResult => new LogSearchStartCliCommandPayload(
-                parseResult.GetRequiredValue(queryOption),
-                parseResult.GetRequiredValue(serverNameOption),
-                parseResult.GetRequiredValue(startTimeOption),
-                parseResult.GetRequiredValue(endTimeOption)
+                parseResult.GetRequiredValue(queryOption)
             ),
             executor
         );

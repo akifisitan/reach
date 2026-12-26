@@ -11,7 +11,7 @@ internal sealed class RelayCommandResultQueueProcessor
 {
     private readonly ILogger<RelayCommandResultQueueProcessor> _logger;
     private readonly IDurableQueue<RelayCommandResult> _queue;
-    private readonly IHandlerDispatcher<RelayCommandResult, Unit> _handlerDispatcher;
+    private readonly IHandlerResolver<RelayCommandResult, Unit> _handlerResolver;
     private readonly ResiliencePipeline _retryPipeline;
     private readonly ResiliencePipeline _chaosPipeline;
     private readonly WorkerPollingOptions _polling;
@@ -19,7 +19,7 @@ internal sealed class RelayCommandResultQueueProcessor
     public RelayCommandResultQueueProcessor(
         ILogger<RelayCommandResultQueueProcessor> logger,
         IDurableQueue<RelayCommandResult> queue,
-        IHandlerDispatcher<RelayCommandResult, Unit> handlerDispatcher,
+        IHandlerResolver<RelayCommandResult, Unit> handlerResolver,
         ResiliencePipelineProvider<string> resiliencePipelineProvider,
         IOptions<WorkerPollingOptions> polling
     )
@@ -27,7 +27,7 @@ internal sealed class RelayCommandResultQueueProcessor
         _logger = logger;
         _polling = polling.Value;
         _queue = queue;
-        _handlerDispatcher = handlerDispatcher;
+        _handlerResolver = handlerResolver;
         _retryPipeline = resiliencePipelineProvider.GetPipeline(RetryPolicyNames.Default);
         _chaosPipeline = resiliencePipelineProvider.GetPipeline(ChaosPolicyNames.RelayResult);
     }
@@ -56,20 +56,20 @@ internal sealed class RelayCommandResultQueueProcessor
     {
         try
         {
-            var value = isForRetry
+            var queueItem = isForRetry
                 ? await _queue.PickForRetry(cancellationToken).ConfigureAwait(false)
                 : await _queue.Pick(cancellationToken).ConfigureAwait(false);
 
-            if (value is null)
+            if (queueItem is null)
             {
                 await Task.Delay(_polling.IdleDelay(), cancellationToken).ConfigureAwait(false);
 
                 return null;
             }
 
-            _logger.ZLogDebug($"Picked result {value.CommandId} from the queue");
+            _logger.ZLogDebug($"Picked result {queueItem.Payload.CommandId} from the queue");
 
-            return value;
+            return queueItem.Payload;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -91,7 +91,7 @@ internal sealed class RelayCommandResultQueueProcessor
         {
             await _chaosPipeline
                 .ExecuteAsync(
-                    ct => new ValueTask<Unit>(_handlerDispatcher.Handle(value, ct)),
+                    ct => new ValueTask<Unit>(_handlerResolver.Resolve(value).Handle(value, ct)),
                     cancellationToken
                 )
                 .ConfigureAwait(false);

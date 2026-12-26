@@ -8,11 +8,8 @@ public sealed class MemoryResultStore<TResult> : IResultStore<TResult>
     private readonly ConcurrentDictionary<string, ResultStoreEntry<TResult>> _store = [];
     private readonly TimeProvider _timeProvider;
 
-    public TimeSpan StalenessThreshold { get; }
-
-    public MemoryResultStore(TimeSpan stalenessThreshold, TimeProvider timeProvider)
+    public MemoryResultStore(TimeProvider timeProvider)
     {
-        StalenessThreshold = stalenessThreshold;
         _timeProvider = timeProvider;
     }
 

@@ -8,7 +8,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDurableQueue<T>(
         this IServiceCollection services,
         Func<T, string> idSelector,
-        Action<DurableQueueOptions> configure
+        string tableName
     )
     {
         if (services.Any(x => x.ServiceType == typeof(IDurableQueue<T>)))
@@ -18,13 +18,14 @@ public static class ServiceCollectionExtensions
             );
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
+        services.AddSingleton(new DurableQueueTable(tableName));
         services.AddSingleton<IDbInitializable>(sp =>
             sp.GetRequiredService<IDurableQueueRepository>()
         );
         services.AddSingleton<IDurableQueueRepository, DurableQueueRepository>();
         services
             .AddOptions<DurableQueueOptions>()
-            .Configure(configure)
             .WithValidator<DurableQueueOptions, DurableQueueOptionsValidator>();
 
         services.AddSingleton(sp => new DurableQueue<T>(

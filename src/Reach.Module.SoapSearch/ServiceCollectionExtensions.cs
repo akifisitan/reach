@@ -13,10 +13,7 @@ public static class ServiceCollectionExtensions
     {
         module.OnLocalServer(services =>
         {
-            services.AddSqliteResultStore<SoapSearchResult>(
-                "soap_search_results",
-                TimeSpan.FromHours(24)
-            );
+            services.AddSqliteResultStore<SoapSearchResult>("soap_search_results");
         });
         module.OnRemoteAgent(services =>
         {

@@ -16,9 +16,7 @@ internal sealed class CommandResultTests
     [Test]
     public async Task MemoryKeepsFirstTerminalOutcome()
     {
-        await CheckTerminalWrites(
-            new MemoryResultStore<string>(TimeSpan.FromHours(1), TimeProvider.System)
-        );
+        await CheckTerminalWrites(new MemoryResultStore<string>(TimeProvider.System));
     }
 
     [Test]
@@ -34,13 +32,7 @@ internal sealed class CommandResultTests
             var store = new SqliteResultStore<string>(
                 factory,
                 NullLogger<SqliteResultStore<string>>.Instance,
-                Options.Create(
-                    new SqliteResultStoreOptions<string>
-                    {
-                        TableName = "results",
-                        StalenessThreshold = TimeSpan.FromHours(1),
-                    }
-                ),
+                Options.Create(new SqliteResultStoreOptions<string> { TableName = "results" }),
                 new StringSerializer(),
                 TimeProvider.System
             );
@@ -75,7 +67,28 @@ internal sealed class CommandResultTests
         );
         await Assert.That(await persister.Store(success, Token)).IsTrue();
         await Assert.That(await persister.Store(failure, Token)).IsTrue();
-        await Assert.That(await persister.Store(success, Token)).IsFalse();
+        await Assert
+            .That(
+                await persister.Store(
+                    success with
+                    {
+                        Outcome = new CommandOutcome<string>.Success("different"),
+                    },
+                    Token
+                )
+            )
+            .IsFalse();
+        await Assert
+            .That(
+                await persister.Store(
+                    failure with
+                    {
+                        Outcome = new CommandOutcome<string>.Error("different"),
+                    },
+                    Token
+                )
+            )
+            .IsFalse();
         await Assert
             .That(await persister.Store(failure with { CommandId = "one" }, Token))
             .IsFalse();

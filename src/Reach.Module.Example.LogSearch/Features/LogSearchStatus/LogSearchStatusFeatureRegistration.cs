@@ -10,6 +10,7 @@ internal static class LogSearchStatusFeatureRegistration
                 .WithJson(LogSearchStatusJsonContext.Default)
                 .WithCliCommandHandler<LogSearchStatusCliCommandHandler>()
                 .WithCommandStatusHandler<LogSearchStatusHandler>("example.logSearch.status")
+                .WithCommandStatusHandler<LogSearchResultsHandler>("example.logSearch.results")
         );
 
         return module;

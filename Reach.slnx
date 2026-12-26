@@ -46,6 +46,7 @@
   <Project Path="src/Reach.Relay.LocalFile/Reach.Relay.LocalFile.csproj" />
   <Project Path="src/Reach.Remote.Agent/Reach.Remote.Agent.csproj" />
   <Folder Name="/tests/">
+    <Project Path="tests/Reach.Resilience.Tests/Reach.Resilience.Tests.csproj" />
     <Project Path="tests/Reach.E2E.Tests/Reach.E2E.Tests.csproj" />
     <Project Path="tests/Reach.Module.Tests/Reach.Module.Tests.csproj" />
   </Folder>

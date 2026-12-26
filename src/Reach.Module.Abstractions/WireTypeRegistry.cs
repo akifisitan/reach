@@ -177,7 +177,6 @@ internal sealed class WireTypeRegistry : IWireTypeRegistry
         RegisterRpcResultCase<CommandStatus<T>, CommandStatus<T>.NotFound>("notFound");
         RegisterRpcResultCase<CommandStatus<T>, CommandStatus<T>.Ongoing>("ongoing");
         RegisterRpcResultCase<CommandStatus<T>, CommandStatus<T>.Success>("success");
-        RegisterRpcResultCase<CommandStatus<T>, CommandStatus<T>.Expired>("expired");
         RegisterRpcResultCase<CommandStatus<T>, CommandStatus<T>.Error>("error");
     }
 }

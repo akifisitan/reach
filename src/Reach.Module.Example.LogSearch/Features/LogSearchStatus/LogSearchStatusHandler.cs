@@ -5,53 +5,73 @@ namespace Reach.Module.Example.LogSearch.Features.LogSearchStatus;
 internal sealed class LogSearchStatusHandler
     : CommandStatusHandler<LogSearchStatusPayload, LogSearchStatusSuccessResult>
 {
-    private readonly ILogger<LogSearchStatusHandler> _logger;
-    private readonly IResultStore<SearchFileResult> _resultStore;
-    private readonly TimeProvider _timeProvider;
+    private readonly SearchResults _results;
 
-    public LogSearchStatusHandler(
-        ILogger<LogSearchStatusHandler> logger,
-        IResultStore<SearchFileResult> resultStore,
-        TimeProvider timeProvider
-    )
+    public LogSearchStatusHandler(SearchResults results)
     {
-        _logger = logger;
-        _resultStore = resultStore;
-        _timeProvider = timeProvider;
+        _results = results;
     }
 
-    protected override async Task<CommandStatus<LogSearchStatusSuccessResult>> Handle(
+    protected override Task<CommandStatus<LogSearchStatusSuccessResult>> Handle(
         LogSearchStatusPayload payload,
+        CancellationToken cancellationToken
+    ) =>
+        _results.Read<LogSearchStatusSuccessResult>(
+            payload.CorrelationId,
+            x => new(x.TotalLines, x.TotalMatches),
+            cancellationToken
+        );
+}
+
+internal sealed class LogSearchResultsHandler
+    : CommandStatusHandler<LogSearchResultsPayload, LogSearchResultsSuccessResult>
+{
+    private readonly SearchResults _results;
+
+    public LogSearchResultsHandler(SearchResults results)
+    {
+        _results = results;
+    }
+
+    protected override Task<CommandStatus<LogSearchResultsSuccessResult>> Handle(
+        LogSearchResultsPayload payload,
+        CancellationToken cancellationToken
+    ) =>
+        _results.Read<LogSearchResultsSuccessResult>(
+            payload.CorrelationId,
+            x => new(x.TotalMatches, x.Matches),
+            cancellationToken
+        );
+}
+
+internal sealed class SearchResults
+{
+    private readonly IResultStore<SearchFileResult> _store;
+
+    public SearchResults(IResultStore<SearchFileResult> store)
+    {
+        _store = store;
+    }
+
+    public async Task<CommandStatus<T>> Read<T>(
+        string id,
+        Func<SearchFileResult, T> project,
         CancellationToken cancellationToken
     )
     {
-        var storedValue = await _resultStore
-            .GetValue(payload.CorrelationId, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (storedValue is null)
+        var entry = await _store.GetValue(id, cancellationToken).ConfigureAwait(false);
+        if (entry is null)
         {
-            return NotFound();
+            return new CommandStatus<T>.NotFound();
         }
-
-        if (storedValue.Result is not null)
+        if (entry.Result is { } result)
         {
-            return Success(new(storedValue.Result.Content));
+            return new CommandStatus<T>.Success(project(result));
         }
-
-        if (storedValue.Status is ResultStoreStatus.Failed)
+        if (entry.Status == ResultStoreStatus.Failed)
         {
-            return Error(storedValue.ErrorMessage ?? "Search failed");
+            return new CommandStatus<T>.Error(entry.ErrorMessage ?? "Search failed");
         }
-
-        if (
-            _timeProvider.GetLocalNow() - storedValue.CreationTime
-            > _resultStore.StalenessThreshold
-        )
-        {
-            return Expired();
-        }
-
-        return Ongoing();
+        return new CommandStatus<T>.Ongoing();
     }
 }

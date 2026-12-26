@@ -10,6 +10,10 @@ var commands = new[]
     "test --no-build --project tests/Reach.E2E.Tests",
 };
 
+if (args.Contains("--resilience"))
+{
+    commands = [.. commands, "test --no-build --project tests/Reach.Resilience.Tests"];
+}
 foreach (var command in commands)
 {
     Console.WriteLine($"dotnet {command}");

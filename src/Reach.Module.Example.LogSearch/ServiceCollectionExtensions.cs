@@ -10,10 +10,8 @@ public static class ServiceCollectionExtensions
     {
         module.OnLocalServer(services =>
         {
-            services.AddSqliteResultStore<SearchFileResult>(
-                "log_search_results",
-                TimeSpan.FromHours(24)
-            );
+            services.AddSingleton<SearchResults>();
+            services.AddSqliteResultStore<SearchFileResult>("log_search_results");
         });
         module.OnRemoteAgent(services =>
         {

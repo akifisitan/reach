@@ -88,10 +88,11 @@ module.AddFeature(feature => feature
 
 For polling, derive from `CommandStatusHandler<TPayload, TValue>`. Use
 `.WithCommandStatusHandler<LogSearchStatusHandler>("example.logSearch.status")`
-to register all five cases. Include the payload, `CommandStatus<TValue>` and its cases
+to register all four cases. Include the payload, `CommandStatus<TValue>` and its cases
 in the [status context](src/Reach.Module.Example.LogSearch/Features/LogSearchStatus/LogSearchStatusJsonContext.cs).
-The handler decides whether a job expires and what to return on success. LogSearch
-returns only the content, even though it stores the line number too.
+[LogSearch](src/Reach.Module.Example.LogSearch/README.md) reads one SQLite result through
+two RPCs. The status RPC returns counts and the results RPC returns matching lines.
+Pending jobs stay `Ongoing` until a result arrives. A CLI timeout only stops that caller from waiting.
 
 ### Returning a remote command result
 
@@ -102,7 +103,16 @@ returns the searcher's record directly through `Success(result)`. The framework 
 
 Return `Error(message)` for an anticipated failure that should end the job. Use a message
 safe to show the caller. Let cancellation and unexpected exceptions propagate to the remote
-worker. Exhausting retries does not send an error to the polling client.
+worker. On the last failed execution attempt, the agent puts a safe error in the same
+durable outbox used for successful results. Retrying result delivery reads the outbox
+without rerunning the command. An interrupted execution can still run again, so design
+handlers for at-least-once execution.
+
+The local server and agent each bind and validate their own `DurableQueueOptions`.
+The default is four attempts. The delay before a retry is the base delay (10 seconds)
+multiplied by the number of attempts so far. Set `REACH_CONFIG_DurableQueueOptions__MaxTryCount`
+and `REACH_CONFIG_DurableQueueOptions__RetryDelay` (for example `00:00:02`) to override them.
+Both values must be positive. Each application fixes its queue table name in code.
 
 Register the start RPC with `.WithRemoteCommandRpcHandler<LogSearchStartHandler>("example.logSearch.start")`.
 The [feature registration](src/Reach.Module.Example.LogSearch/Features/LogSearchStart/LogSearchStartFeatureRegistration.cs)
@@ -126,10 +136,8 @@ ID before submitting the command. In the handler, call `await persister.Store(re
 The first success or failure closes the entry. The call returns false for duplicate or
 unknown IDs. Each handler decides how to respond. Make any other side effects safe to repeat.
 
-The earlier generic envelope change requires a fresh profile for older queued and stored
-results. This registration change keeps those envelope and storage formats intact.
-Upgrade the CLI and local server together because Echo polling now returns the reply
-inside the success value.
+Upgrade the CLI and both daemons together. Use a fresh profile for this alpha version
+if you have queued commands or persisted results from the old LogSearch schema.
 
 ### Verify changes
 
@@ -138,6 +146,8 @@ dotnet run --file scripts/verify.cs
 ```
 
 This restores local tools, **formats files in place**, builds the solution once, then runs the module and end-to-end suites. The E2E tests run the CLI against isolated local services and a mock Confluence server.
+
+To also run the isolated recovery scenarios, use `dotnet run --file scripts/verify.cs -- --resilience`.
 
 For a shorter feedback loop, run `dotnet test --project tests/Reach.Module.Tests`. See [test commands](tests/README.md) to run the E2E suite or a single scenario.
 

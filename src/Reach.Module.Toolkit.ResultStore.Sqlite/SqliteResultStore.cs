@@ -17,8 +17,6 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
     private const string TableColumns =
         "id,status,result_data,error_message,creation_time,completion_time";
 
-    public TimeSpan StalenessThreshold { get; }
-
     public SqliteResultStore(
         DbConnectionFactory dbConnectionFactory,
         ILogger<SqliteResultStore<TResult>> logger,
@@ -30,7 +28,6 @@ public sealed class SqliteResultStore<TResult> : IResultStore<TResult>, IDbIniti
         _dbConnectionFactory = dbConnectionFactory;
         _logger = logger;
         _tableName = options.Value.TableName;
-        StalenessThreshold = options.Value.StalenessThreshold;
         _payloadSerializer = payloadSerializer;
         _timeProvider = timeProvider;
     }

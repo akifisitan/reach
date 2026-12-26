@@ -57,8 +57,8 @@ reach soap-search status --correlation-id <job-id>
 ```
 
 The strategy is `Live`, `Archive`, or `Both`. The job ID returned by `start` is
-separate from the SIID. Results use the existing SQLite result store with a
-24-hour pending-job staleness threshold.
+separate from the SIID. The local server stores results in SQLite. Pending jobs
+remain `Ongoing` until a result arrives.
 
 After delivery, a configuration failure such as malformed metadata appears as
 `Error` with a message. A search that ran but found only part of an exchange

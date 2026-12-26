@@ -9,22 +9,22 @@ public interface IHandler<TBasePayload, TBaseResult>
     Task<TBaseResult> Handle(TBasePayload payload, CancellationToken cancellationToken);
 }
 
-public interface IHandlerDispatcher<TBasePayload, TBaseResult>
+public interface IHandlerResolver<TBasePayload, TBaseResult>
 {
-    Task<TBaseResult> Handle(TBasePayload payload, CancellationToken cancellationToken);
+    IHandler<TBasePayload, TBaseResult> Resolve(TBasePayload payload);
 }
 
-public sealed class HandlerDispatcher<TBasePayload, TBaseResult>
-    : IHandlerDispatcher<TBasePayload, TBaseResult>
+public sealed class HandlerResolver<TBasePayload, TBaseResult>
+    : IHandlerResolver<TBasePayload, TBaseResult>
 {
     private readonly FrozenDictionary<Type, IHandler<TBasePayload, TBaseResult>> _handlers;
 
-    public HandlerDispatcher(IEnumerable<IHandler<TBasePayload, TBaseResult>> handlers)
+    public HandlerResolver(IEnumerable<IHandler<TBasePayload, TBaseResult>> handlers)
     {
         _handlers = handlers.ToFrozenDictionary(x => x.PayloadType);
     }
 
-    public Task<TBaseResult> Handle(TBasePayload payload, CancellationToken cancellationToken)
+    public IHandler<TBasePayload, TBaseResult> Resolve(TBasePayload payload)
     {
         ArgumentNullException.ThrowIfNull(payload);
 
@@ -35,7 +35,7 @@ public sealed class HandlerDispatcher<TBasePayload, TBaseResult>
             );
         }
 
-        return handler.Handle(payload, cancellationToken);
+        return handler;
     }
 }
 
@@ -59,12 +59,21 @@ public abstract class Handler<TPayload, TResult, TBasePayload, TBaseResult>
     protected abstract Task<TResult> Handle(TPayload payload, CancellationToken cancellationToken);
 }
 
+public interface IRelayCommandHandler : IHandler<RelayCommand, RelayCommandResult>
+{
+    RelayCommandResult Error(RelayCommand command, string message);
+}
+
 public abstract class RelayCommandHandler<TCommand, TResult>
     : Handler<TCommand, RelayCommandResult<TResult>, RelayCommand, RelayCommandResult>,
-        IRelayWireRegistration
+        IRelayWireRegistration,
+        IRelayCommandHandler
     where TCommand : RelayCommand, IWireRecord
     where TResult : class
 {
+    RelayCommandResult IRelayCommandHandler.Error(RelayCommand command, string message) =>
+        new RelayCommandResult<TResult>(command.Id, Error(message));
+
     static void IRelayWireRegistration.Register(IWireTypeRegistry registry) =>
         registry.RegisterCommand<TCommand, TResult>();
 

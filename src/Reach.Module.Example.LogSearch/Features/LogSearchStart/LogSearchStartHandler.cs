@@ -22,15 +22,10 @@ internal sealed class LogSearchStartHandler
         CancellationToken cancellationToken
     )
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(payload.Query);
         var id = Guid.CreateVersion7().ToString("N");
 
-        var command = new SearchFileCommand(
-            id,
-            payload.Query,
-            payload.ServerName,
-            payload.StartTime,
-            payload.EndTime
-        );
+        var command = new SearchFileCommand(id, payload.Query);
 
         _logger.ZLogInformation($"[{command.Id}] Preparing {command} for remote submission");
 

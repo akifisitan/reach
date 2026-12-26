@@ -38,11 +38,15 @@ internal sealed class SoapSearchStatusCliCommandHandler
             return new(success.Value.Outcome == SoapSearchOutcome.Complete ? 0 : 1);
         }
 
+        if (result is CommandStatus<SoapSearchResult>.Ongoing)
+        {
+            _console.WriteLine("Ongoing");
+            return new(0);
+        }
         _console.WriteLine(result.ToString());
         return new(
             result
                 is CommandStatus<SoapSearchResult>.Error
-                    or CommandStatus<SoapSearchResult>.Expired
                     or CommandStatus<SoapSearchResult>.NotFound
                 ? 1
                 : 0

@@ -24,14 +24,10 @@ internal static class ServiceCollectionExtensions
 
         services.AddAppOptions(configuration, paths.AppDataBasePath);
 
-        services.AddDurableQueue<RelayCommand>(
-            x => x.Id,
-            x =>
-            {
-                x.MaxTryCount = 4;
-                x.TableName = "relay_command_queue";
-            }
-        );
+        services.AddDurableQueue<RelayCommand>(x => x.Id, "relay_command_queue");
+        services
+            .AddOptions<DurableQueueOptions>()
+            .Bind(configuration.GetSection(nameof(DurableQueueOptions)));
 
         services.AddResilience(configuration);
 
