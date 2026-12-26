@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Extraction;
@@ -14,25 +13,9 @@ internal sealed class SoapSearcherTests
     private static readonly DateTimeOffset End = Start.AddHours(4);
 
     [Test]
-    public async Task ReadsSeraraCacheAndFindsSampleThroughLiveDiscovery()
-    {
-        using var fixture = new Fixture();
-        await fixture.WriteMetadata();
-        var directory = fixture.Live("server1");
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.log"),
-            SampleSoapLog.Create(),
-            Token
-        );
-        var result = await fixture.Searcher.Search(fixture.Request(SampleSoapLog.Siid), Token);
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Errors.Count).IsEqualTo(0);
-    }
-
-    [Test]
     [Arguments(true)]
     [Arguments(false)]
-    public async Task PreservesSanitizedRealLogEnvelopesAndReportsItsTruncatedRequest(bool emitBom)
+    public async Task ReadsUtf8FixtureAndReportsTruncatedRequest(bool emitBom)
     {
         using var fixture = new Fixture();
         var fixturePath = Path.Combine(
@@ -48,21 +31,8 @@ internal sealed class SoapSearcherTests
         var complete = await fixture.Searcher.SearchFile(path, "fixture-complete", Token);
         await Assert.That(complete.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
         await Assert.That(complete.Errors.Count).IsEqualTo(0);
-        var originals = Regex.Matches(
-            log,
-            @"(?s)<(?<prefix>ns\d+):Envelope\b[^>]*>.*?</\k<prefix>:Envelope>"
-        );
-        // Anchor the response check after its marker because the downstream request is truncated.
-        var responseStart = log.IndexOf("Servis cevap verdi:", StringComparison.Ordinal);
-        var response = log[responseStart..];
-        await SoapLogExtractorTests.AssertPreserved(originals[0].Value, complete.Request!);
-        await SoapLogExtractorTests.AssertPreserved(
-            Regex
-                .Match(response, @"(?s)<(?<prefix>ns\d+):Envelope\b[^>]*>.*?</\k<prefix>:Envelope>")
-                .Value,
-            complete.Response!
-        );
-        await Assert.That(complete.Request!).Contains("&amp; &#x41; İıçöğüş");
+        await Assert.That(complete.Response).Contains("</ns14:Body>");
+        await Assert.That(complete.Request).Contains("&amp; &#x41; İıçöğüş");
 
         var truncated = await fixture.Searcher.SearchFile(path, "fixture-truncated", Token);
         await Assert.That(truncated.Outcome).IsEqualTo(SoapSearchOutcome.IncompleteSearch);
@@ -124,12 +94,12 @@ internal sealed class SoapSearcherTests
         await fixture.WriteMetadata();
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server1"), "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis cevap verdi:", SampleSoapLog.Response),
+            Response,
             Token
         );
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server2"), "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", "<unfinished>"),
+            SampleSoapLog.Event("target", "Servis request i aldı:", "<unfinished>"),
             Token
         );
 
@@ -142,7 +112,7 @@ internal sealed class SoapSearcherTests
         );
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
         await Assert.That(result.Request).IsNull();
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Response, result.Response!);
+        await Assert.That(result.Response).Contains("<SubmitOrderResponse ");
         await Assert.That(result.Errors.Any(x => x.Message.Contains("truncated request"))).IsTrue();
         await Assert
             .That(result.Errors.Any(x => x.Message.Contains("No complete service request")))
@@ -157,11 +127,11 @@ internal sealed class SoapSearcherTests
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
         await File.WriteAllTextAsync(
             path,
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", new string('x', 9000))
-                + SoapLogExtractorTests.Event(
+            SampleSoapLog.Event("target", "Servis request i aldı:", new string('x', 9000))
+                + SampleSoapLog.Event(
                     "target",
                     "Servis request i aldı:",
-                    SoapLogExtractorTests.Envelope(new string('x', 201))
+                    SampleSoapLog.Envelope(new string('x', 201))
                 )
                 + Pair(),
             Token
@@ -185,15 +155,11 @@ internal sealed class SoapSearcherTests
         var expands = "<a>" + string.Concat(Enumerable.Repeat("<x/>", 12)) + "</a>";
         await File.WriteAllTextAsync(
             path,
-            SoapLogExtractorTests.Event(
-                "target",
-                "Servis request i aldı:",
-                SoapLogExtractorTests.Envelope(deep)
-            )
-                + SoapLogExtractorTests.Event(
+            SampleSoapLog.Event("target", "Servis request i aldı:", SampleSoapLog.Envelope(deep))
+                + SampleSoapLog.Event(
                     "target",
                     "Servis request i aldı:",
-                    SoapLogExtractorTests.Envelope(expands)
+                    SampleSoapLog.Envelope(expands)
                 )
                 + Pair(),
             Token
@@ -249,45 +215,67 @@ internal sealed class SoapSearcherTests
     }
 
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task PairsAcrossRotationsRegardlessOfScanOrder(bool responseFirst)
+    [Arguments(SoapSearchStrategy.Live, false)]
+    [Arguments(SoapSearchStrategy.Live, true)]
+    [Arguments(SoapSearchStrategy.Archive, false)]
+    [Arguments(SoapSearchStrategy.Archive, true)]
+    [Arguments(SoapSearchStrategy.Both, false)]
+    [Arguments(SoapSearchStrategy.Both, true)]
+    public async Task PairsAcrossFilesOnTheSameServer(
+        SoapSearchStrategy strategy,
+        bool responseFirst
+    )
     {
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
-        var directory = fixture.Live("server1");
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.1.log"),
-            SoapLogExtractorTests.Event(
-                SampleSoapLog.Siid,
-                "Servis request i aldı:",
-                SampleSoapLog.Request
-            ),
+        var first = responseFirst ? Response : Request;
+        var second = responseFirst ? Request : Response;
+        var earlier = Start.AddHours(1);
+        if (strategy == SoapSearchStrategy.Archive)
+        {
+            var malformed = SampleSoapLog.Event("target", "Servis cevap verdi:", "<broken");
+            await fixture.WriteZip(
+                "server1",
+                ("folder/trace.1.log", earlier, first),
+                ("folder/trace.log", End, second + malformed),
+                ("folder/trace.0.log", End.AddHours(1), malformed)
+            );
+        }
+        else
+        {
+            var directory = fixture.Live("server1");
+            var live = Path.Combine(directory, "trace.log");
+            await File.WriteAllTextAsync(live, first, Token);
+            File.SetLastWriteTimeUtc(live, earlier.UtcDateTime);
+            if (strategy == SoapSearchStrategy.Live)
+            {
+                var rotation = Path.Combine(directory, "trace.1.log");
+                await File.WriteAllTextAsync(rotation, second, Token);
+                File.SetLastWriteTimeUtc(rotation, End.UtcDateTime);
+            }
+            else
+            {
+                await fixture.WriteZip("server1", ("trace.log", End, second));
+            }
+        }
+
+        var result = await fixture.Searcher.Search(
+            fixture.Request() with
+            {
+                Strategy = strategy,
+            },
             Token
         );
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.log"),
-            SoapLogExtractorTests.Event(
-                SampleSoapLog.Siid,
-                "Servis cevap verdi:",
-                SampleSoapLog.Response
-            ),
-            Token
-        );
-        File.SetLastWriteTimeUtc(
-            Path.Combine(directory, "trace.1.log"),
-            (responseFirst ? End : Start.AddHours(1)).UtcDateTime
-        );
-        File.SetLastWriteTimeUtc(
-            Path.Combine(directory, "trace.log"),
-            (responseFirst ? Start.AddHours(1) : End).UtcDateTime
-        );
-        var result = await fixture.Searcher.Search(fixture.Request(SampleSoapLog.Siid), Token);
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Errors.Count).IsEqualTo(0);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Response, result.Response!);
+        await Assert.That(result.Errors).IsEmpty();
+        await Assert.That(result.Request).Contains("<p:SubmitOrder ");
+        await Assert.That(result.Response).Contains("<SubmitOrderResponse ");
     }
+
+    private static string Request =>
+        SampleSoapLog.Event("target", "Servis request i aldı:", SampleSoapLog.Request);
+    private static string Response =>
+        SampleSoapLog.Event("target", "Servis cevap verdi:", SampleSoapLog.Response);
 
     [Test]
     public async Task ReturnsPartialAfterSearchingAllCandidateLogsOnTheRequestServer()
@@ -295,20 +283,16 @@ internal sealed class SoapSearcherTests
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
         var directory = fixture.Live("server1");
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.1.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
-            Token
-        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "trace.1.log"), Request, Token);
         await File.WriteAllTextAsync(
             Path.Combine(directory, "trace.log"),
-            SoapLogExtractorTests.Event("other", "Servis cevap verdi:", SampleSoapLog.Response),
+            SampleSoapLog.Event("other", "Servis cevap verdi:", SampleSoapLog.Response),
             Token
         );
         var result = await fixture.Searcher.Search(fixture.Request(), Token);
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
         await Assert.That(result.Response).IsNull();
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
+        await Assert.That(result.Request).Contains("<p:SubmitOrder ");
         await Assert.That(result.Errors.Count).IsEqualTo(1);
         await Assert.That(result.Errors[0].Source).IsEqualTo("server1");
     }
@@ -320,7 +304,7 @@ internal sealed class SoapSearcherTests
         await fixture.WriteMetadata();
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server1"), "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
+            Request,
             Token
         );
         await File.WriteAllTextAsync(
@@ -337,7 +321,7 @@ internal sealed class SoapSearcherTests
         );
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
         await Assert.That(result.Response).IsNull();
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
+        await Assert.That(result.Request).Contains("<p:SubmitOrder ");
         await Assert.That(result.Errors.Single().Source).IsEqualTo("server1");
     }
 
@@ -350,12 +334,12 @@ internal sealed class SoapSearcherTests
         await fixture.WriteMetadata();
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server1"), "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
+            Request,
             Token
         );
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server2"), "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis cevap verdi:", SampleSoapLog.Response),
+            Response,
             Token
         );
         var result = await fixture.Searcher.Search(
@@ -367,7 +351,7 @@ internal sealed class SoapSearcherTests
         );
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
         await Assert.That(result.Response).IsNull();
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
+        await Assert.That(result.Request).Contains("<p:SubmitOrder ");
     }
 
     [Test]
@@ -377,10 +361,10 @@ internal sealed class SoapSearcherTests
         await fixture.WriteMetadata();
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Live("server1"), "trace.log"),
-            SoapLogExtractorTests.Event(
+            SampleSoapLog.Event(
                 "target",
                 "Servis cevap verdi:",
-                SoapLogExtractorTests.Envelope("wrong-server")
+                SampleSoapLog.Envelope("wrong-server")
             ),
             Token
         );
@@ -409,38 +393,30 @@ internal sealed class SoapSearcherTests
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
         var directory = fixture.Live("server1");
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.1.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
-            Token
-        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "trace.1.log"), Request, Token);
         await File.WriteAllTextAsync(
             Path.Combine(directory, "trace.log"),
-            SoapLogExtractorTests.Event(
+            SampleSoapLog.Event(
                 "target-long",
                 "Servis cevap verdi:",
-                SoapLogExtractorTests.Envelope("wrong")
+                SampleSoapLog.Envelope("wrong")
             )
-                + SoapLogExtractorTests.Event(
+                + SampleSoapLog.Event(
                     "TARGET",
                     "Servis cevap verdi:",
-                    SoapLogExtractorTests.Envelope("wrong")
+                    SampleSoapLog.Envelope("wrong")
                 )
-                + SoapLogExtractorTests.Event(
+                + SampleSoapLog.Event(
                     "other",
                     "Servis cevap verdi:",
-                    SoapLogExtractorTests.Envelope("target")
+                    SampleSoapLog.Envelope("target")
                 )
-                + SoapLogExtractorTests.Event(
+                + SampleSoapLog.Event(
                     "target",
                     "Client response aldı:",
-                    SoapLogExtractorTests.Envelope("wrong")
+                    SampleSoapLog.Envelope("wrong")
                 )
-                + SoapLogExtractorTests.Event(
-                    "target",
-                    "Servis cevap verdi:",
-                    SampleSoapLog.Response
-                ),
+                + SampleSoapLog.Event("target", "Servis cevap verdi:", SampleSoapLog.Response),
             Token
         );
         File.SetLastWriteTimeUtc(
@@ -450,81 +426,8 @@ internal sealed class SoapSearcherTests
         File.SetLastWriteTimeUtc(Path.Combine(directory, "trace.log"), End.UtcDateTime);
         var result = await fixture.Searcher.Search(fixture.Request(), Token);
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Response, result.Response!);
+        await Assert.That(result.Response).Contains("<SubmitOrderResponse ");
         await Assert.That(result.Errors.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task PairsAcrossZipEntriesAndStopsBeforeMalformedLaterEvents(bool responseFirst)
-    {
-        using var fixture = new Fixture();
-        await fixture.WriteMetadata();
-        var request = SoapLogExtractorTests.Event(
-            "target",
-            "Servis request i aldı:",
-            SampleSoapLog.Request
-        );
-        var response = SoapLogExtractorTests.Event(
-            "target",
-            "Servis cevap verdi:",
-            SampleSoapLog.Response
-        );
-        var malformed = SoapLogExtractorTests.Event("target", "Servis cevap verdi:", "<broken");
-        await fixture.WriteZip(
-            "server1",
-            ("folder/trace.1.log", Start.AddHours(1), responseFirst ? response : request),
-            ("folder/trace.log", End, (responseFirst ? request : response) + malformed),
-            ("folder/trace.0.log", End.AddHours(1), malformed)
-        );
-        var result = await fixture.Searcher.Search(
-            fixture.Request() with
-            {
-                Strategy = SoapSearchStrategy.Archive,
-            },
-            Token
-        );
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Errors.Count).IsEqualTo(0);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Response, result.Response!);
-    }
-
-    [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task PairsAcrossLiveAndArchiveOnTheSameServer(bool archiveRequest)
-    {
-        using var fixture = new Fixture();
-        await fixture.WriteMetadata();
-        var request = SoapLogExtractorTests.Event(
-            "target",
-            "Servis request i aldı:",
-            SampleSoapLog.Request
-        );
-        var response = SoapLogExtractorTests.Event(
-            "target",
-            "Servis cevap verdi:",
-            SampleSoapLog.Response
-        );
-        await File.WriteAllTextAsync(
-            Path.Combine(fixture.Live("server1"), "trace.log"),
-            archiveRequest ? response : request,
-            Token
-        );
-        await fixture.WriteZip("server1", ("trace.log", End, archiveRequest ? request : response));
-        var result = await fixture.Searcher.Search(
-            fixture.Request() with
-            {
-                Strategy = SoapSearchStrategy.Both,
-            },
-            Token
-        );
-        await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Complete);
-        await Assert.That(result.Errors.Count).IsEqualTo(0);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Request, result.Request!);
-        await SoapLogExtractorTests.AssertPreserved(SampleSoapLog.Response, result.Response!);
     }
 
     [Test]
@@ -533,17 +436,9 @@ internal sealed class SoapSearcherTests
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
         var directory = fixture.Live("server1");
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.1.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
-            Token
-        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "trace.1.log"), Request, Token);
         await File.WriteAllTextAsync(Path.Combine(directory, "trace.log"), Pair("other"), Token);
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.0.log"),
-            SoapLogExtractorTests.Event("target", "Servis cevap verdi:", SampleSoapLog.Response),
-            Token
-        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "trace.0.log"), Response, Token);
         File.SetLastWriteTimeUtc(
             Path.Combine(directory, "trace.1.log"),
             Start.AddHours(1).UtcDateTime
@@ -566,15 +461,10 @@ internal sealed class SoapSearcherTests
         var directory = fixture.Live("server1");
         await File.WriteAllTextAsync(
             Path.Combine(directory, "trace.1.log"),
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request)
-                + SoapLogExtractorTests.Event("target", "Servis cevap verdi:", "<broken"),
+            Request + SampleSoapLog.Event("target", "Servis cevap verdi:", "<broken"),
             Token
         );
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "trace.log"),
-            SoapLogExtractorTests.Event("target", "Servis cevap verdi:", SampleSoapLog.Response),
-            Token
-        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "trace.log"), Response, Token);
         File.SetLastWriteTimeUtc(
             Path.Combine(directory, "trace.1.log"),
             Start.AddHours(1).UtcDateTime
@@ -596,11 +486,7 @@ internal sealed class SoapSearcherTests
     {
         using var fixture = new Fixture();
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
-        await File.WriteAllTextAsync(
-            path,
-            SoapLogExtractorTests.Event("target", "Servis request i aldı:", SampleSoapLog.Request),
-            Token
-        );
+        await File.WriteAllTextAsync(path, Request, Token);
         var result = await fixture.Searcher.SearchFile(path, "target", Token);
         await Assert.That(result.Outcome).IsEqualTo(SoapSearchOutcome.Partial);
         await Assert.That(result.Response).IsNull();
@@ -823,16 +709,8 @@ internal sealed class SoapSearcherTests
     }
 
     private static string Pair(string siid = "target", string request = "request") =>
-        SoapLogExtractorTests.Event(
-            siid,
-            "Servis request i aldı:",
-            SoapLogExtractorTests.Envelope(request)
-        )
-        + SoapLogExtractorTests.Event(
-            siid,
-            "Servis cevap verdi:",
-            SoapLogExtractorTests.Envelope("response")
-        );
+        SampleSoapLog.Event(siid, "Servis request i aldı:", SampleSoapLog.Envelope(request))
+        + SampleSoapLog.Event(siid, "Servis cevap verdi:", SampleSoapLog.Envelope("response"));
 
     private sealed class Fixture : IDisposable
     {

@@ -2,6 +2,12 @@ namespace Reach.Module.Tests.SoapSearch;
 
 internal static class SampleSoapLog
 {
+    internal static string Event(string siid, string marker, string xml) =>
+        $"[2026-10-16 14:13:57,177][          10][INFO ][Logger                   ] - [{siid}]{marker} {xml}\n";
+
+    internal static string Envelope(string content) =>
+        $"<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>{content}</s:Body></s:Envelope>";
+
     public const string Siid = "sample-service-call";
     public const string Request = """
         <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
@@ -23,30 +29,22 @@ internal static class SampleSoapLog
         """;
 
     public static string Create() =>
-        SoapLogExtractorTests.Event(Siid, "Servis request i aldı:", $"{Siid} {Request}")
-        + SoapLogExtractorTests.Event(
+        Event(Siid, "Servis request i aldı:", $"{Siid} {Request}")
+        + Event(
             Siid,
             "Client request i göndermeden önce: Url:https://example.test/downstream",
-            SoapLogExtractorTests.Envelope("downstream-request")
+            Envelope("downstream-request")
         )
-        + SoapLogExtractorTests.Event(
-            "other-call",
-            "Servis request i aldı:",
-            SoapLogExtractorTests.Envelope("unrelated-request")
-        )
-        + SoapLogExtractorTests.Event(
-            Siid,
-            "Client response aldı:",
-            SoapLogExtractorTests.Envelope("downstream-response")
-        )
-        + SoapLogExtractorTests.Event(Siid, "Servis cevap verdi:", Response);
+        + Event("other-call", "Servis request i aldı:", Envelope("unrelated-request"))
+        + Event(Siid, "Client response aldı:", Envelope("downstream-response"))
+        + Event(Siid, "Servis cevap verdi:", Response);
 
     public static string CreateTruncated() =>
-        SoapLogExtractorTests.Event("other-call", "Processing:", "unrelated event")
-        + SoapLogExtractorTests.Event(
+        Event("other-call", "Processing:", "unrelated event")
+        + Event(
             Siid,
             "Servis request i aldı:",
             "<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'>\n<s:Body><unfinished>"
         )
-        + SoapLogExtractorTests.Event("other-call", "Servis cevap verdi:", Response);
+        + Event("other-call", "Servis cevap verdi:", Response);
 }

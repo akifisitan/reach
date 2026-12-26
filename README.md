@@ -76,7 +76,7 @@ name needs its own type under the same base. These names stay stable across C# r
 
 For a custom union, declare the cases next to the handler. Include the request, abstract
 result and each case in the context. For example, the first case below travels as
-`lookup.result.found`. See [the round-trip examples](tests/Reach.Module.Tests/WireRegistrationTests.cs).
+`lookup.result.found`. See [the registration validation tests](tests/Reach.Module.Tests/WireRegistrationTests.cs).
 
 ```csharp
 module.AddFeature(feature => feature
@@ -134,17 +134,17 @@ inside the success value.
 ### Verify changes
 
 ```powershell
-dotnet run --file scripts/dev.cs -- --verify
+dotnet run --file scripts/verify.cs
 ```
 
-This restores local tools, **formats files in place**, builds the solution, runs module tests, then checks concurrent Echo requests and a LogSearch job through both daemons.
+This restores local tools, **formats files in place**, builds the solution once, then runs the module and end-to-end suites. The E2E tests run the CLI against isolated local services and a mock Confluence server.
 
-For a shorter feedback loop, run `dotnet test` for [module logic](tests/README.md) alone or `dotnet run --file scripts/dev.cs` for the smoke tests alone.
+For a shorter feedback loop, run `dotnet test --project tests/Reach.Module.Tests`. See [test commands](tests/README.md) to run the E2E suite or a single scenario.
 
 ### Debug the daemons
 
 ```powershell
-dotnet run --file scripts/dev.cs -- --serve
+dotnet run --file scripts/dev.cs
 ```
 
 Attach your debugger to the printed process IDs. To use the same session from another terminal, set `REACH_SESSION_ROOT` there to the printed path and run the executable shown as `REACH_CLI`. The runner also prints the mock's URL. Press Ctrl+C in the runner terminal to stop the daemons and the mock.

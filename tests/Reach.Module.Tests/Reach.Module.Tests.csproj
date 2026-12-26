@@ -9,7 +9,6 @@
     <ProjectReference Include="../../src/Reach.Module.Example.Echo/Reach.Module.Example.Echo.csproj" />
     <ProjectReference Include="../../src/Reach.Module.Example.LogSearch/Reach.Module.Example.LogSearch.csproj" />
     <ProjectReference Include="../../src/Reach.Module.Example.RemoteClock/Reach.Module.Example.RemoteClock.csproj" />
-    <ProjectReference Include="../../src/Reach.Module.Example.SystemInfo/Reach.Module.Example.SystemInfo.csproj" />
     <ProjectReference Include="../../src/Reach.Module.Example.TextTools/Reach.Module.Example.TextTools.csproj" />
     <ProjectReference Include="../../src/Reach.Module.SoapSearch/Reach.Module.SoapSearch.csproj" />
   </ItemGroup>

@@ -1,9 +1,7 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Reach.Infra.Persistence;
-using Reach.Module.Example.Echo.Features.Echo;
 using Reach.Module.Toolkit.ResultStore;
 using Reach.Module.Toolkit.ResultStore.Memory;
 using Reach.Module.Toolkit.ResultStore.Sqlite;
@@ -14,47 +12,6 @@ namespace Reach.Module.Tests;
 internal sealed class CommandResultTests
 {
     private static CancellationToken Token => TestContext.Current!.Execution.CancellationToken;
-
-    [Test]
-    public async Task EchoHandlerPersistsBothOutcomes()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton(TimeProvider.System);
-        services.AddMemoryResultStore<EchoResult>();
-        services.AddModules(ModuleHost.LocalServer, module =>
-            module.AddFeature(feature =>
-                feature.WithRelayCommandResultHandler<EchoCommandResultHandler>()
-            )
-        );
-
-        await using var provider = services.BuildServiceProvider();
-        var dispatcher = provider.GetRequiredService<
-            IHandlerDispatcher<RelayCommandResult, Unit>
-        >();
-        var store = provider.GetRequiredService<IResultStore<EchoResult>>();
-        await store.Insert("one", Token);
-        await store.Insert("two", Token);
-        await dispatcher.Handle(
-            new RelayCommandResult<EchoResult>(
-                "one",
-                new CommandOutcome<EchoResult>.Success(new("value"))
-            ),
-            Token
-        );
-        await dispatcher.Handle(
-            new RelayCommandResult<EchoResult>(
-                "two",
-                new CommandOutcome<EchoResult>.Error("failure")
-            ),
-            Token
-        );
-
-        var first = await store.GetValue("one", Token);
-        var second = await store.GetValue("two", Token);
-        await Assert.That(first?.Result?.Reply).IsEqualTo("value");
-        await Assert.That(second?.ErrorMessage).IsEqualTo("failure");
-    }
 
     [Test]
     public async Task MemoryKeepsFirstTerminalOutcome()

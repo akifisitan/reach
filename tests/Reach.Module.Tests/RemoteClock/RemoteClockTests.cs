@@ -30,32 +30,10 @@ internal sealed class RemoteClockTests
     {
         var calculator = new ClockCalculator();
         var t = new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
-        var slow = new ClockMeasurement(
-            t,
-            t,
-            t,
-            t,
-            TimeSpan.FromMilliseconds(350),
-            TimeSpan.FromMilliseconds(40)
-        );
-        var fast = new ClockMeasurement(
-            t,
-            t,
-            t,
-            t,
-            TimeSpan.FromMilliseconds(80),
-            TimeSpan.FromMilliseconds(12)
-        );
-        var medium = new ClockMeasurement(
-            t,
-            t,
-            t,
-            t,
-            TimeSpan.FromMilliseconds(190),
-            TimeSpan.FromMilliseconds(25)
-        );
-
-        var best = calculator.SelectLowestLatency([slow, fast, medium]);
+        ClockMeasurement Sample(int latency, int offset) =>
+            new(t, t, t, t, TimeSpan.FromMilliseconds(latency), TimeSpan.FromMilliseconds(offset));
+        var fast = Sample(80, 12);
+        var best = calculator.SelectLowestLatency([Sample(350, 40), fast, Sample(190, 5)]);
 
         await Assert.That(best).IsEqualTo(fast);
     }
@@ -80,24 +58,15 @@ internal sealed class RemoteClockTests
             NullLogger<ClockCommandResultHandler>.Instance
         );
 
-        await handler.Handle(
-            new RelayCommandResult<RemoteClockResult>(
-                "cmd-1",
-                new CommandOutcome<RemoteClockResult>.Success(new RemoteClockResult(t2, t3))
-            ),
-            token
+        var delivery = new RelayCommandResult<RemoteClockResult>(
+            "cmd-1",
+            new CommandOutcome<RemoteClockResult>.Success(new RemoteClockResult(t2, t3))
         );
+        await handler.Handle(delivery, token);
 
         // Duplicate delivery arrives later with different T4 and must be ignored.
         clock.UtcNow = t1.AddSeconds(5);
-        await handler.Handle(
-            new RelayCommandResult<RemoteClockResult>(
-                "cmd-1",
-                new CommandOutcome<RemoteClockResult>.Success(new RemoteClockResult(t2, t3))
-            ),
-            token
-        );
-
+        await handler.Handle(delivery, token);
         var stored = await resultStore.GetValue("cmd-1", token);
         await Assert.That(stored).IsNotNull();
         await Assert.That(stored!.Status).IsEqualTo(ResultStoreStatus.Complete);

@@ -2,4 +2,4 @@
 
 `reach echo -m "hello world"`
 
-[EchoFormatter tests](../../tests/Reach.Module.Tests/Echo/EchoFormatterTests.cs) cover the reply. For jobs with status polling, see [LogSearch](../Reach.Module.Example.LogSearch/README.md).
+[Echo E2E tests](../../tests/Reach.E2E.Tests/EchoTests.cs) check that concurrent callers receive their own replies. For jobs with status polling, see [LogSearch](../Reach.Module.Example.LogSearch/README.md).
