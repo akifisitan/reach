@@ -1,12 +1,12 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Reach.Infra.Persistence;
 using Reach.Module.Example.Bookmarks;
 using Reach.Module.Example.Bookmarks.Features.BookmarkAdd;
 using Reach.Module.Example.Bookmarks.Features.BookmarkGet;
 using Reach.Module.Example.Bookmarks.Features.BookmarkList;
 using Reach.Module.Example.Bookmarks.Features.BookmarkRemove;
-using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Reach.Module.Tests.Bookmarks;
 
@@ -51,7 +51,7 @@ internal sealed class BookmarksTests
         try
         {
             var token = TestContext.Current!.Execution.CancellationToken;
-            var dbOptions = MsOptions.Create(new DbConnectionFactoryOptions { DbPath = dbPath });
+            var dbOptions = Options.Create(new DbConnectionFactoryOptions { DbPath = dbPath });
             var factory = new DbConnectionFactory(
                 NullLogger<DbConnectionFactory>.Instance,
                 dbOptions

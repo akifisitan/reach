@@ -1,4 +1,4 @@
-using Reach.Options;
+using Reach.Infra.OptionsValidation;
 
 namespace Reach.Infra.Persistence;
 

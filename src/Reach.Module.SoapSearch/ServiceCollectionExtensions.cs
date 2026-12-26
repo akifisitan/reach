@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Reach.Infra.OptionsValidation;
 using Reach.Module.SoapSearch.Extraction;
 using Reach.Module.SoapSearch.Features.SoapSearchStart;
 using Reach.Module.SoapSearch.Features.SoapSearchStatus;
@@ -24,8 +25,16 @@ public static class ServiceCollectionExtensions
                 .BindConfiguration(SoapSearchOptions.SectionName)
                 .PostConfigure<ModuleEnvironment>(
                     (options, environment) =>
-                        options.MetadataFilePath = environment.ResolvePath(options.MetadataFilePath)
-                );
+                    {
+                        if (!string.IsNullOrWhiteSpace(options.MetadataFilePath))
+                        {
+                            options.MetadataFilePath = environment.ResolvePath(
+                                options.MetadataFilePath
+                            );
+                        }
+                    }
+                )
+                .WithValidator<SoapSearchOptions, SoapSearchOptionsValidator>();
             services.AddSingleton<ISoapEnvelopeFormatter, SoapEnvelopeFormatter>();
             services.AddSingleton<SoapLogExtractor>();
             services.AddSingleton<SoapSearcher>();

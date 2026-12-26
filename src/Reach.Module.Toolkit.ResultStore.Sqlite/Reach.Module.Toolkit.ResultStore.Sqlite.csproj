@@ -9,6 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Reach.Infra.Persistence\Reach.Infra.Persistence.csproj" />
     <ProjectReference Include="..\Reach.Module.Toolkit.ResultStore.Abstractions\Reach.Module.Toolkit.ResultStore.Abstractions.csproj" />
-    <ProjectReference Include="..\Reach.Options\Reach.Options.csproj" />
+    <ProjectReference Include="..\Reach.Infra.OptionsValidation\Reach.Infra.OptionsValidation.csproj" />
   </ItemGroup>
 </Project>

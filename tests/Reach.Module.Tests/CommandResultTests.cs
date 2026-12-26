@@ -1,13 +1,13 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Reach.Infra.Persistence;
 using Reach.Module.Example.Echo.Features.Echo;
 using Reach.Module.Toolkit.ResultStore;
 using Reach.Module.Toolkit.ResultStore.Memory;
 using Reach.Module.Toolkit.ResultStore.Sqlite;
 using Reach.Relay;
-using OptionsFactory = Microsoft.Extensions.Options.Options;
 
 namespace Reach.Module.Tests;
 
@@ -70,14 +70,14 @@ internal sealed class CommandResultTests
         var path = Path.GetTempFileName();
         var factory = new DbConnectionFactory(
             NullLogger<DbConnectionFactory>.Instance,
-            OptionsFactory.Create(new DbConnectionFactoryOptions { DbPath = path })
+            Options.Create(new DbConnectionFactoryOptions { DbPath = path })
         );
         try
         {
             var store = new SqliteResultStore<string>(
                 factory,
                 NullLogger<SqliteResultStore<string>>.Instance,
-                OptionsFactory.Create(
+                Options.Create(
                     new SqliteResultStoreOptions<string>
                     {
                         TableName = "results",

@@ -20,6 +20,7 @@
   <Project Path="src/Reach.Infra.CommandResultOutbox/Reach.Infra.CommandResultOutbox.csproj" />
   <Project Path="src/Reach.Infra.Credentials/Reach.Infra.Credentials.csproj" />
   <Project Path="src/Reach.Infra.DurableQueue/Reach.Infra.DurableQueue.csproj" />
+  <Project Path="src/Reach.Infra.OptionsValidation/Reach.Infra.OptionsValidation.csproj" />
   <Project Path="src/Reach.Infra.Persistence/Reach.Infra.Persistence.csproj" />
   <Project Path="src/Reach.Local.Cli/Reach.Local.Cli.csproj" />
   <Project Path="src/Reach.Local.App/Reach.Local.App.csproj">
@@ -40,7 +41,6 @@
   <Project Path="src/Reach.Module.Toolkit.ResultStore.Memory/Reach.Module.Toolkit.ResultStore.Memory.csproj" />
   <Project Path="src/Reach.Module.Toolkit.ResultStore.Sqlite/Reach.Module.Toolkit.ResultStore.Sqlite.csproj" />
   <Project Path="src/Reach.Module.Toolkit.Resilience/Reach.Module.Toolkit.Resilience.csproj" />
-  <Project Path="src/Reach.Options/Reach.Options.csproj" />
   <Project Path="src/Reach.Relay.Abstractions/Reach.Relay.Abstractions.csproj" />
   <Project Path="src/Reach.Relay.Confluence/Reach.Relay.Confluence.csproj" />
   <Project Path="src/Reach.Relay.LocalFile/Reach.Relay.LocalFile.csproj" />

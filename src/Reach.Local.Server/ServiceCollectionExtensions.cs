@@ -2,10 +2,10 @@ using Polly;
 using Polly.Retry;
 using Reach.Hosting;
 using Reach.Infra.DurableQueue;
+using Reach.Infra.OptionsValidation;
 using Reach.Infra.Persistence;
 using Reach.Local.Contracts;
 using Reach.Module;
-using Reach.Options;
 using Reach.Relay;
 
 namespace Reach.Local.Server;

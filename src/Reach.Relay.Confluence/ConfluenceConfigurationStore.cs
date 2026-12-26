@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using Reach.Infra.OptionsValidation;
 
 namespace Reach.Relay.Confluence;
 
@@ -44,14 +45,11 @@ public sealed class ConfluenceConfigurationStore
                 return false;
             }
 
-            var validationResult = _validator.Validate(options);
+            var validationResult = _validator.ValidateOptions(options);
 
-            if (!validationResult.IsValid)
+            if (validationResult.Failed)
             {
-                errorMessage = string.Join(
-                    Environment.NewLine,
-                    validationResult.Errors.Select(x => $"{x.PropertyName}: {x.ErrorMessage}")
-                );
+                errorMessage = string.Join(Environment.NewLine, validationResult.Failures);
                 return false;
             }
 
@@ -74,20 +72,16 @@ public sealed class ConfluenceConfigurationStore
 
     public string Serialize(ConfluenceOptions options)
     {
-        options = options with { BaseUrl = ConfluenceOptions.NormalizeBaseUrl(options.BaseUrl) };
+        var validationResult = _validator.ValidateOptions(options);
 
-        var validationResult = _validator.Validate(options);
-
-        if (!validationResult.IsValid)
+        if (validationResult.Failed)
         {
             throw new InvalidOperationException(
-                string.Join(
-                    Environment.NewLine,
-                    validationResult.Errors.Select(x => $"{x.PropertyName}: {x.ErrorMessage}")
-                )
+                string.Join(Environment.NewLine, validationResult.Failures)
             );
         }
 
+        options = options with { BaseUrl = ConfluenceOptions.NormalizeBaseUrl(options.BaseUrl) };
         return JsonSerializer.Serialize(
             options,
             ConfluenceJsonSerializerContext.Default.ConfluenceOptions

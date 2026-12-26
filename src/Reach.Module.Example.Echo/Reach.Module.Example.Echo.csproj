@@ -11,6 +11,7 @@
     <PackageReference Include="ZLogger" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Reach.Infra.OptionsValidation/Reach.Infra.OptionsValidation.csproj" />
     <ProjectReference Include="..\Reach.Module.Abstractions\Reach.Module.Abstractions.csproj" />
     <ProjectReference Include="..\Reach.Module.Toolkit.ResultStore.Memory\Reach.Module.Toolkit.ResultStore.Memory.csproj" />
   </ItemGroup>

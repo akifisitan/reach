@@ -11,7 +11,7 @@
     <PackageReference Include="Dapper.AOT" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Reach.Options\Reach.Options.csproj" />
+    <ProjectReference Include="..\Reach.Infra.OptionsValidation\Reach.Infra.OptionsValidation.csproj" />
     <ProjectReference Include="..\Reach.Infra.Persistence\Reach.Infra.Persistence.csproj" />
   </ItemGroup>
 </Project>

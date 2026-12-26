@@ -3,16 +3,32 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace Reach.Options;
+namespace Reach.Infra.OptionsValidation;
 
 public sealed class FluentValidationOptions<
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T
 >(IValidator<T> validator) : IValidateOptions<T>
     where T : class
 {
-    public ValidateOptionsResult Validate(string? name, T options)
+    public ValidateOptionsResult Validate(string? name, T options) =>
+        validator.ValidateOptions(options);
+}
+
+public static class OptionsValidatorExtensions
+{
+    public static ValidateOptionsResult ValidateOptions<T>(
+        this IValidator<T> validator,
+        T options,
+        params string[] ruleSets
+    )
+        where T : class
     {
-        var result = validator.Validate(options);
+        var result =
+            ruleSets.Length == 0
+                ? validator.Validate(options)
+                : validator.Validate(options, rules =>
+                    rules.IncludeRulesNotInRuleSet().IncludeRuleSets(ruleSets)
+                );
 
         return result.IsValid
             ? ValidateOptionsResult.Success

@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Hosting;
-using Reach.Options;
+using Reach.Infra.OptionsValidation;
 using Reach.Relay;
 
 namespace Reach.Hosting;

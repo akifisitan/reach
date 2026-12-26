@@ -9,6 +9,7 @@ namespace Reach.Module.SoapSearch;
 internal sealed class SoapSearcher
 {
     private readonly IOptions<SoapSearchOptions> _options;
+    private readonly SoapSearchOptionsValidator _validator = new();
     private readonly SoapLogExtractor _extractor;
 
     public SoapSearcher(IOptions<SoapSearchOptions> options, SoapLogExtractor extractor)
@@ -32,7 +33,7 @@ internal sealed class SoapSearcher
             throw new SoapSearchConfigurationException(ex.Message);
         }
 
-        var settings = GetSettings();
+        var settings = GetSettings(request.Strategy);
         var limits = settings.GetExtractionLimits();
         var errors = new List<SoapSearchError>();
         var metadataPath = GetFullPath(settings.MetadataFilePath);
@@ -75,30 +76,12 @@ internal sealed class SoapSearcher
         }
 
         if (
-            request.Strategy != SoapSearchStrategy.Archive
-            && string.IsNullOrWhiteSpace(settings.LiveServerBasePath)
-        )
-        {
-            throw new SoapSearchConfigurationException("LiveServerBasePath is not configured.");
-        }
-
-        if (
             request.Strategy != SoapSearchStrategy.Live
-            && (
-                string.IsNullOrWhiteSpace(settings.ArchiveServerBasePath)
-                || string.IsNullOrWhiteSpace(metadata.ArchiveDirectoryName)
-            )
+            && string.IsNullOrWhiteSpace(metadata.ArchiveDirectoryName)
         )
         {
             throw new SoapSearchConfigurationException(
-                "Archive root or application archive directory is not configured."
-            );
-        }
-
-        if (settings.CreationTimeBufferInSeconds < 0 || settings.ZipCreationTimeBufferInSeconds < 0)
-        {
-            throw new SoapSearchConfigurationException(
-                "SOAP log time buffers must be nonnegative."
+                "Application archive directory is not configured."
             );
         }
 
@@ -315,16 +298,12 @@ internal sealed class SoapSearcher
             );
     }
 
-    private SoapSearchOptions GetSettings()
+    private SoapSearchOptions GetSettings(SoapSearchStrategy? strategy = null)
     {
         try
         {
             var settings = _options.Value;
-            if (string.IsNullOrWhiteSpace(settings.MetadataFilePath))
-            {
-                throw new SoapSearchConfigurationException("MetadataFilePath is not configured.");
-            }
-
+            _validator.ValidateForSearch(settings, strategy);
             return settings;
         }
         catch (Exception ex)

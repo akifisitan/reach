@@ -1,3 +1,4 @@
+using Reach.Infra.OptionsValidation;
 using Reach.Module.Example.Echo.Features.Echo;
 using Reach.Module.Toolkit.ResultStore.Memory;
 
@@ -17,10 +18,7 @@ public static class ServiceCollectionExtensions
             services
                 .AddOptions<EchoOptions>()
                 .BindConfiguration(nameof(EchoOptions))
-                .Validate(
-                    x => x.ExecutionDelayMs is >= 0 and <= 60000,
-                    "ExecutionDelayMs must be between 0 and 60000."
-                );
+                .WithValidator<EchoOptions, EchoOptionsValidator>();
         });
 
         module.AddEchoFeature();

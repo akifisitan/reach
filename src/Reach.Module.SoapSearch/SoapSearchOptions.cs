@@ -1,3 +1,6 @@
+using FluentValidation;
+using Reach.Infra.OptionsValidation;
+
 namespace Reach.Module.SoapSearch;
 
 internal sealed class SoapSearchOptions
@@ -14,27 +17,42 @@ internal sealed class SoapSearchOptions
     public int? MaxFormattedCharacters { get; set; }
     public int MaxXmlDepth { get; set; } = SoapExtractionLimits.DefaultXmlDepth;
 
-    public SoapExtractionLimits GetExtractionLimits()
-    {
-        if (MaxEnvelopeCharacters is <= 0 or > int.MaxValue / 2 || MaxFormattedCharacters is <= 0)
-        {
-            throw new SoapSearchConfigurationException(
-                "SOAP envelope and formatted character limits must be positive and in range."
-            );
-        }
-
-        if (MaxXmlDepth is < 1 or > SoapExtractionLimits.MaximumXmlDepth)
-        {
-            throw new SoapSearchConfigurationException(
-                $"SoapSearch:MaxXmlDepth must be between 1 and {SoapExtractionLimits.MaximumXmlDepth}."
-            );
-        }
-
-        return new(
+    public SoapExtractionLimits GetExtractionLimits() =>
+        new(
             MaxEnvelopeCharacters,
             MaxFormattedCharacters ?? MaxEnvelopeCharacters * 2,
             MaxXmlDepth
         );
+}
+
+internal sealed class SoapSearchOptionsValidator : AbstractValidator<SoapSearchOptions>
+{
+    public SoapSearchOptionsValidator()
+    {
+        RuleFor(x => x.MetadataFilePath).NotEmpty();
+        RuleFor(x => x.CreationTimeBufferInSeconds).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.ZipCreationTimeBufferInSeconds).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.MaxEnvelopeCharacters).InclusiveBetween(1, int.MaxValue / 2);
+        RuleFor(x => x.MaxFormattedCharacters).GreaterThan(0);
+        RuleFor(x => x.MaxXmlDepth).InclusiveBetween(1, SoapExtractionLimits.MaximumXmlDepth);
+
+        RuleSet("Live", () => RuleFor(x => x.LiveServerBasePath).NotEmpty());
+        RuleSet("Archive", () => RuleFor(x => x.ArchiveServerBasePath).NotEmpty());
+    }
+
+    public void ValidateForSearch(SoapSearchOptions options, SoapSearchStrategy? strategy)
+    {
+        var result = strategy switch
+        {
+            SoapSearchStrategy.Live => this.ValidateOptions(options, "Live"),
+            SoapSearchStrategy.Archive => this.ValidateOptions(options, "Archive"),
+            SoapSearchStrategy.Both => this.ValidateOptions(options, "Live", "Archive"),
+            _ => this.ValidateOptions(options),
+        };
+        if (result.Failed)
+        {
+            throw new SoapSearchConfigurationException(result.FailureMessage);
+        }
     }
 }
 

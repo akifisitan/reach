@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
+using Reach.Infra.OptionsValidation;
 using Reach.Infra.Persistence;
 using Reach.Module;
-using Reach.Options;
 using Reach.Relay;
 
 namespace Reach.Hosting;

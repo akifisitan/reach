@@ -1,5 +1,5 @@
+using Reach.Infra.OptionsValidation;
 using Reach.Infra.Persistence;
-using Reach.Options;
 
 namespace Reach.Infra.DurableQueue;
 

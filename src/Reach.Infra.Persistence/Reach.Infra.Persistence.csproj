@@ -13,6 +13,6 @@
     <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Reach.Options\Reach.Options.csproj" />
+    <ProjectReference Include="..\Reach.Infra.OptionsValidation\Reach.Infra.OptionsValidation.csproj" />
   </ItemGroup>
 </Project>

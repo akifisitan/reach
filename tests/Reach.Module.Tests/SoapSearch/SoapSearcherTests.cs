@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Options;
 using Reach.Module.SoapSearch;
 using Reach.Module.SoapSearch.Extraction;
 
@@ -152,7 +153,7 @@ internal sealed class SoapSearcherTests
     public async Task EnvelopeAndLineLimitsLeaveLaterEventsSearchable()
     {
         using var fixture = new Fixture();
-        fixture.Options.MaxEnvelopeCharacters = 200;
+        fixture.Settings.MaxEnvelopeCharacters = 200;
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
         await File.WriteAllTextAsync(
             path,
@@ -175,7 +176,7 @@ internal sealed class SoapSearcherTests
     public async Task DepthAndFormattedLimitsLeaveLaterEventsSearchable()
     {
         using var fixture = new Fixture();
-        fixture.Options.MaxFormattedCharacters = 300;
+        fixture.Settings.MaxFormattedCharacters = 300;
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
         var deep =
             string.Concat(Enumerable.Repeat("<x>", 63))
@@ -214,7 +215,7 @@ internal sealed class SoapSearcherTests
     )
     {
         using var fixture = new Fixture();
-        fixture.Options.MaxXmlDepth = maxDepth;
+        fixture.Settings.MaxXmlDepth = maxDepth;
         var path = Path.Combine(fixture.Live("server1"), "trace.log");
         var payload =
             string.Concat(Enumerable.Repeat("<x>", wrappers))
@@ -241,7 +242,7 @@ internal sealed class SoapSearcherTests
     public async Task RejectsUnsafeConfiguredXmlDepth(int maxDepth)
     {
         using var fixture = new Fixture();
-        fixture.Options.MaxXmlDepth = maxDepth;
+        fixture.Settings.MaxXmlDepth = maxDepth;
         await Assert
             .That(async () => await fixture.Searcher.Search(fixture.Request(), Token))
             .Throws<SoapSearchConfigurationException>();
@@ -636,7 +637,7 @@ internal sealed class SoapSearcherTests
         using var fixture = new Fixture();
         await fixture.WriteMetadata();
         var brokenDirectory = Path.Combine(
-            fixture.Options.ArchiveServerBasePath,
+            fixture.Settings.ArchiveServerBasePath,
             "application",
             "SERVER1",
             "logs"
@@ -648,7 +649,7 @@ internal sealed class SoapSearcherTests
             Token
         );
         var directory = Path.Combine(
-            fixture.Options.ArchiveServerBasePath,
+            fixture.Settings.ArchiveServerBasePath,
             "application",
             "SERVER2",
             "logs"
@@ -774,7 +775,7 @@ internal sealed class SoapSearcherTests
     public async Task InvalidMetadataIsAConfigurationErrorWithASafeMessage(string contents)
     {
         using var fixture = new Fixture();
-        await File.WriteAllTextAsync(fixture.Options.MetadataFilePath, contents, Token);
+        await File.WriteAllTextAsync(fixture.Settings.MetadataFilePath, contents, Token);
         try
         {
             await fixture.Searcher.Search(fixture.Request(), Token);
@@ -841,27 +842,27 @@ internal sealed class SoapSearcherTests
             "reach-soap-tests",
             Guid.NewGuid().ToString("N")
         );
-        public SoapSearchOptions Options { get; }
+        public SoapSearchOptions Settings { get; }
         public SoapSearcher Searcher { get; }
 
         public Fixture()
         {
             Directory.CreateDirectory(_root);
-            Options = new SoapSearchOptions
+            Settings = new SoapSearchOptions
             {
                 MetadataFilePath = Path.Combine(_root, "cached-metadata.json"),
                 LiveServerBasePath = Path.Combine(_root, "live"),
                 ArchiveServerBasePath = Path.Combine(_root, "archive"),
             };
             Searcher = new SoapSearcher(
-                Microsoft.Extensions.Options.Options.Create(Options),
+                Options.Create(Settings),
                 new SoapLogExtractor(new SoapEnvelopeFormatter())
             );
         }
 
         public string Live(string server)
         {
-            var directory = Path.Combine(Options.LiveServerBasePath, server, "logs");
+            var directory = Path.Combine(Settings.LiveServerBasePath, server, "logs");
             Directory.CreateDirectory(directory);
             return directory;
         }
@@ -872,7 +873,7 @@ internal sealed class SoapSearcherTests
         )
         {
             var directory = Path.Combine(
-                Options.ArchiveServerBasePath,
+                Settings.ArchiveServerBasePath,
                 "application",
                 server.ToUpperInvariant(),
                 "logs"
@@ -897,7 +898,7 @@ internal sealed class SoapSearcherTests
 
         public Task WriteMetadata() =>
             File.WriteAllTextAsync(
-                Options.MetadataFilePath,
+                Settings.MetadataFilePath,
                 """
                 [
                   {
